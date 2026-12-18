@@ -41,6 +41,9 @@ for prog, estado in ((["zenity", "--progress", "--title=Instalando pacote"], "in
     z = subprocess.Popen(prog, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     z.stdin.write("5\n"); z.stdin.flush()
     vistos, nova = olha(6)
+    ate = time.time() + 20      # a primeira janela do zenity pode demorar a abrir (disco frio, máquina ocupada)
+    while not vistos and time.time() < ate:
+        v, n = olha(1); vistos += v; nova |= n
     confere("barra não é janela de erro", not erro and barras.acontecimentos()[0] == 0)
     for n in range(10, 80, 10):
         z.stdin.write(f"{n}\n"); z.stdin.flush(); vistos += olha(1)[0]
@@ -51,13 +54,16 @@ for prog, estado in ((["zenity", "--progress", "--title=Instalando pacote"], "in
     z.kill(); z.wait(); olha(2)
     confere("barra some ao fechar", barras.ler() is None, barras.ler())
 z = subprocess.Popen(["zenity", "--progress", "--pulsate", "--title=Aguarde"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-v, _ = olha(7); confere("barra de vai-e-vem", ("aguardando", None) in v, v); z.kill(); z.wait()
+v, ate = [], time.time() + 20      # a janela leva de 3 a 5 s para aparecer com a máquina ocupada
+while ("aguardando", None) not in v and time.time() < ate: v += olha(1)[0]
+confere("barra de vai-e-vem", ("aguardando", None) in v, v); z.kill(); z.wait()
 
 # janelas de erro, pelo título ou pelo texto de dentro; uma pergunta comum não é erro
 for args, esp in ((["--error", "--text=Não deu"], True), (["--info", "--title=Aviso", "--text=A gravação falhou no meio"], True),
                   (["--question", "--title=Pergunta", "--text=Salvar o arquivo?"], False)):
-    z = subprocess.Popen(["zenity", *args], stderr=subprocess.DEVNULL); olha(4)
-    confere(f"janela de erro {args[:2]} -> {esp}", (erro or bool(barras.acontecimentos()[0])) == esp); z.kill(); z.wait(); olha(1)
+    z = subprocess.Popen(["zenity", *args], stderr=subprocess.DEVNULL); viu, ate = False, time.time() + (15 if esp else 8)
+    while not viu and time.time() < ate: olha(1); viu = erro or bool(barras.acontecimentos()[0])
+    confere(f"janela de erro {args[:2]} -> {esp}", viu == esp); z.kill(); z.wait(); olha(1)
 for t, esp in (("Erro ao abrir o arquivo", 1), ("Falha na gravação", 1), ("Nenhum erro encontrado", 0), ("Operation failed", 1), ("Terror na floresta", 0), ("0 errors", 0)):
     confere(f"texto de erro {t!r}", bool(d.ERRO.search(t)) == bool(esp))
 confere("título de página não é erro", d.TITULO_LIVRE.search("firefox") and not d.TITULO_LIVRE.search("zenity"))
