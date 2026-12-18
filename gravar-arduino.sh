@@ -19,7 +19,7 @@ esac
 
 PORTA="$(cd servico && "$PY" -c 'import display; print((display.portas_possiveis() or [""])[0])')"
 [[ -n $PORTA ]] || { echo "Nenhum Arduino encontrado. Confira o cabo USB (alguns cabos só carregam)." >&2; exit 1; }
-[[ -w $PORTA ]] || { echo "Sem permissão em $PORTA. Rode: sudo usermod -aG uucp \$USER   e entre de novo na sessão." >&2; exit 1; }
+[[ -w $PORTA ]] || { echo "Sem permissão em $PORTA. Rode: sudo usermod -aG $(stat -c %G "$PORTA") \$USER   e entre de novo na sessão." >&2; exit 1; }
 
 if [[ -z ${1:-} ]]; then gera; fi      # compila antes de parar o serviço: um erro aqui não interrompe nada
 

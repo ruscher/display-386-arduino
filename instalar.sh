@@ -19,14 +19,26 @@ if [[ ${1:-} == --desinstalar ]]; then
   exit 0
 fi
 
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' || { echo "Precisa do Python 3.12 ou mais novo (este é o $(python3 -V))." >&2; exit 1; }
+
 echo "1/5 Ferramentas do Arduino"
+# versões fixas, as mesmas dos testes: uma versão nova não muda nada sem ninguém ver
+CLI_VERSAO=1.6.0 NUCLEO=arduino:avr@1.8.8
+case "$(uname -m)" in      # conferidos com https://downloads.arduino.cc/arduino-cli/$CLI_VERSAO-checksums.txt
+  x86_64) CLI_SISTEMA=Linux_64bit CLI_SHA=321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250 ;;
+  aarch64) CLI_SISTEMA=Linux_ARM64 CLI_SHA=2ed4e1436bb3be1265966af8eba95dd25e28f3a9f92d0a58d371ed14dbaf550f ;;
+  *) echo "Processador $(uname -m) não previsto: instale o arduino-cli $CLI_VERSAO em ferramentas/bin/" >&2; exit 1 ;;
+esac
 mkdir -p ferramentas/bin ferramentas/arduino-data
 if [[ ! -x ferramentas/bin/arduino-cli ]]; then
   tmp="$(mktemp -d)"
-  curl -fL --retry 3 -o "$tmp/cli.tgz" https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Linux_64bit.tar.gz
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fL --retry 3 -o "$tmp/cli.tgz" "https://downloads.arduino.cc/arduino-cli/arduino-cli_${CLI_VERSAO}_${CLI_SISTEMA}.tar.gz"
+  echo "$CLI_SHA  $tmp/cli.tgz" | sha256sum -c --quiet || { echo "O arquivo baixado não confere; tente de novo." >&2; exit 1; }
   tar -xzf "$tmp/cli.tgz" -C "$tmp" arduino-cli
   mv "$tmp/arduino-cli" ferramentas/bin/
   rm -r "$tmp"
+  trap - EXIT
 fi
 cat > ferramentas/arduino-cli.yaml <<Y
 directories:
@@ -37,7 +49,7 @@ metrics:
   enabled: false
 Y
 cli() { ferramentas/bin/arduino-cli --config-file ferramentas/arduino-cli.yaml "$@"; }
-if [[ "$(cli core list)" != *arduino:avr* ]]; then cli core update-index; cli core install arduino:avr; fi
+if [[ "$(cli core list)" != *"arduino:avr ${NUCLEO#*@}"* ]]; then cli core update-index; cli core install "$NUCLEO"; fi
 
 echo "2/5 Bibliotecas Python"
 if ! ferramentas/venv/bin/python -c 'import serial, Xlib' 2>/dev/null; then
