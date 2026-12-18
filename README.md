@@ -1,10 +1,31 @@
 # Display UPSON 188 + Arduino Uno + Big WindowMaker
 
+[![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
+
+<img src="images/display-frente.jpg" alt="Placa do display UPSON 188, de sete segmentos, tirada de um gabinete antigo" width="260" align="right">
+
 Display "turbo" de gabinete 386/486 mostrando o que o computador está fazendo: "Hello" ao ligar e "Bye" ao desligar, a barra que vai e volta e o percentual das tarefas, "Concluído" com o Tema da Vitória quando elas terminam, barras dançando com a música, jogos, avisos, a temperatura do processador, e um show de carinhas quando ninguém mexe. O botão turbo toca música no speaker e põe o computador no desempenho máximo ou normal. Funciona nas sessões X11 e Wayland.
 
 Também faz o **diagnóstico do computador**, no estilo dos bipes das placas-mãe antigas: temperatura alta toca música e passa "WARNING TEMPERATURA ALTA"; disco, memória, serviços, programas que fecham, rede e USB têm cada um o seu código, com o mesmo número de bipes, e o nome do problema passa no display. Rode `upson diagnostico`, ou veja a página Diagnóstico do tutorial.
 
-**Comece aqui:** http://localhost:8188 (ou `upson painel`). Tem a montagem passo a passo, a calibração, o turbo com música e o simulador.
+## Do que precisa
+
+- Um display UPSON 188 (ou outro de sete segmentos "188" de gabinete), um **Arduino Uno**, fios e, de preferência, 15 resistores de 330 Ω
+- Opcional: o speaker e a chave turbo do gabinete
+- Linux com systemd e **Python 3.12** ou mais novo. Feito e testado no [BigLinux](https://www.biglinux.com.br) com o Big WindowMaker (X11 e Wayland/wlmaker); deve funcionar em outras distribuições
+- Opcionais, para cada recurso: `python-gobject` e `at-spi2-core` (barras de progresso dentro das janelas), `pactl`/`parec` do PipeWire ou PulseAudio (música, microfone e volume), `power-profiles-daemon` (botão turbo mudando o desempenho)
+
+## Instalação
+
+```sh
+git clone https://github.com/ruscher/display-386-arduino.git
+cd display-386-arduino
+./instalar.sh
+```
+
+O `instalar.sh` não pede senha: baixa o compilador do Arduino e as bibliotecas para dentro da pasta `ferramentas/`, grava o Arduino (se ele estiver ligado na USB) e liga o serviço do usuário. Se aparecer "Sem permissão" na porta do Arduino, rode o comando que ele mostrar e entre de novo na sessão.
+
+**Depois:** abra http://localhost:8188 (ou `upson painel`). Tem a montagem passo a passo, a calibração, o turbo com música e o simulador.
 Fio com defeito? Em Calibração, "Conferir os fios" mede cada um ao vivo e aponta o que está no lugar errado.
 Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a ponta de prova e a calibração não funcionam assim).
 
@@ -30,7 +51,8 @@ Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a po
 | `tutorial/` | Páginas de montagem, calibração e simulador |
 | `config.toml` | Brilho, tempos, alerta de temperatura e o que detectar (cada reação pode ser desligada) |
 | `testes/` | Veja abaixo |
-| `ferramentas/` | Compilador e bibliotecas (baixados pelo `instalar.sh`) |
+| `images/` | Fotos usadas no tutorial |
+| `ferramentas/` | Compilador e bibliotecas (baixados pelo `instalar.sh`, fora do git) |
 | `backup/` | Programa original do Arduino |
 
 ## Ligações
@@ -52,21 +74,24 @@ O Arduino tem um vigia (watchdog): parado por 1 segundo, ele anota onde estava, 
 ## Limites
 
 - O diagnóstico só avisa, não conserta. Ele vê o que o Linux informa sem senha de administrador: um disco que está piorando sem ainda dar erros só aparece com `sudo smartctl -a /dev/sda`. Ventoinhas só são vistas se a placa-mãe informar a rotação ao Linux.
-
 - Um download cancelado não é comemorado, mas o serviço não sabe se um programa do terminal (wget, pacman...) terminou bem ou com erro. Para ter certeza, use `upson rodar COMANDO`.
 - O "Bye" precisa de alguns segundos de energia na USB. Se a placa-mãe cortar antes, o letreiro para no meio.
 
 ## Testes
 
-Rode com `ferramentas/venv/bin/python testes/NOME`. Nenhum precisa do Arduino ligado.
+Rode com `ferramentas/venv/bin/python testes/NOME`. Nenhum precisa do Arduino ligado. A cada envio ao GitHub, os que não precisam de sessão gráfica rodam sozinhos (veja `.github/workflows/testes.yml`).
 
 | Teste | O que confere |
 |---|---|
 | `teste_firmware.py` | O programa do Arduino em um Arduino virtual, com as correntes em cada pino. Com `--placa`, roda no Arduino de verdade: leia antes o começo do arquivo |
-| `teste_servico.py` | Serviço, calibração, comando `upson` e janelas, de ponta a ponta, sem mexer no serviço instalado |
-| `teste_detectores.py` | Barras de progresso, janelas, erros, cópias, downloads, jogos, som, avisos, USB e rede |
+| `teste_servico.py` | Serviço, calibração, comando `upson` e janelas, de ponta a ponta, sem mexer no serviço instalado. Precisa da sessão gráfica |
+| `teste_detectores.py` | Barras de progresso, janelas, erros, cópias, downloads, jogos, som, avisos, USB e rede. Precisa da sessão gráfica |
 | `teste_desempenho.py` | O botão turbo e os perfis de energia, sem mudar o do computador |
 | `teste_diagnostico.py` | Cada código, com discos, sensores e mensagens do kernel de mentira |
 | `teste_reconexao.py` | Cabo USB arrancado, mensagem perdida ou atrasada, placa que reinicia ou trava |
 
 Mensagens do serviço: `journalctl --user -u upson -f`
+
+## Licença
+
+[GPL-3.0](LICENSE). As melodias do `musicas.txt` são transcrições em RTTTL de músicas conhecidas, com os direitos dos seus autores.

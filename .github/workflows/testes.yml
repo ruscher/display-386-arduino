@@ -1,0 +1,73 @@
+# Confere o projeto a cada envio: firmware compila, arquivos gerados em dia, testes sem sessão gráfica e linters.
+# teste_servico.py e teste_detectores.py precisam de uma sessão gráfica de verdade: rode-os no computador.
+name: Testes
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CLI_VERSAO: 1.6.0
+  CLI_SHA: 321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
+  NUCLEO: arduino:avr@1.8.8
+
+jobs:
+  firmware:
+    name: Firmware compila e arquivos gerados em dia
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: arduino-cli
+        run: |
+          curl -fsSL -o cli.tgz "https://downloads.arduino.cc/arduino-cli/arduino-cli_${CLI_VERSAO}_Linux_64bit.tar.gz"
+          echo "$CLI_SHA  cli.tgz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/bin" && tar -xzf cli.tgz -C "$RUNNER_TEMP/bin" arduino-cli && rm cli.tgz
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino-${{ env.NUCLEO }}
+      - run: arduino-cli core update-index && arduino-cli core install "$NUCLEO"
+      - name: Gera animações e músicas (devem ser iguais às do repositório)
+        run: |
+          python servico/animacoes.py
+          python servico/musicas.py
+          git diff --exit-code || { echo "::error::Rode servico/animacoes.py e servico/musicas.py e envie os arquivos gerados"; exit 1; }
+      - name: Compila
+        run: arduino-cli compile -b arduino:avr:uno --warnings all firmware/upson188
+
+  testes:
+    name: Testes sem sessão gráfica
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pyserial==3.5
+      - run: python testes/teste_diagnostico.py
+      - run: python testes/teste_desempenho.py
+      - run: python testes/teste_reconexao.py
+      - name: teste_firmware.py (Arduino virtual)
+        run: python testes/teste_firmware.py
+
+  linters:
+    name: Linters
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.17.8
+      - name: Python (erros de verdade, não estilo)
+        run: ruff check --no-cache --select F,E9,B006,B008,PLE servico bin/upson testes
+      - name: Shell
+        run: shellcheck *.sh
