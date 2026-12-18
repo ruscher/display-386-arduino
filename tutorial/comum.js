@@ -125,9 +125,9 @@ document.querySelectorAll("[data-escolha]").forEach(b => b.onclick = () => {
 
 /* ---------------------------------------------------------------- fotos */
 const FOTO = {
-  arduino: { href: "../images/4974488185622695221.jpg", w: 961, h: 1280 },
-  verso: { href: "../images/4974488185622695219.jpg", w: 961, h: 1280 },
-  speaker: { href: "../images/photo_2026-12-15_11-47-47.jpg", w: 1280, h: 961 }
+  arduino: { href: "../images/arduino.jpg", w: 961, h: 1280 },
+  verso: { href: "../images/display-verso.jpg", w: 961, h: 1280 },
+  speaker: { href: "../images/speaker.jpg", w: 1280, h: 961 }
 };
 /* Recorta um pedaço da foto, põe em (dx,dy) e devolve a função que converte coordenadas da foto. */
 function poeFoto(pai, nome, [sx, sy, sw, sh], dx, dy, esc) {
@@ -246,7 +246,7 @@ function listaFios(mapa) {
   const proprio = Object.keys(mapa).length > 0, usa = proprio ? mapa : PALPITE;
   return [...new Set(Object.values(usa))].sort((a, b) => a - b).map((seg, i) => ({ seg: proprio ? seg : null, um: seg === UM, pinos: Object.keys(usa).filter(p => usa[p] === seg), pino: ORDEM[i] }));
 }
-const gravaPinos = m => localStorage.setItem("upson-pinos", JSON.stringify(m));
+const gravaPinos = m => { try { localStorage.setItem("upson-pinos", JSON.stringify(m)); } catch { } };   // navegador sem armazenamento: vale até fechar a página
 
 /* ---------------------------------------------------------------- serviço local */
 const LOCAL = location.protocol.startsWith("http");

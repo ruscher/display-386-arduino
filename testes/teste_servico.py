@@ -73,7 +73,7 @@ T = Path(tmp.name) / "projeto"
 T.mkdir()
 for d in ("servico", "tutorial", "images", "bin"):
     shutil.copytree(RAIZ / d, T / d, ignore=shutil.ignore_patterns("__pycache__"))
-for a in ("musicas.txt", "LEIA-ME.md"):
+for a in ("musicas.txt", "README.md"):
     shutil.copy(RAIZ / a, T / a)
 (T / "baixados").mkdir()
 HELLO = Path(os.environ["XDG_RUNTIME_DIR"]) / f"upson-hello-{PORTA}"      # o desta porta, não o do serviço instalado
@@ -332,6 +332,9 @@ try:
     Falso.pedidos.clear(); c.despedir(); c._envia(upsond.Tela("ocioso")); c.despedir(); confere("ao desligar, só o Bye", Falso.pedidos == [f"F {an.NOMES.index('bye')}"], Falso.pedidos)
     c.acordar(); confere("ao voltar da suspensão, Hello", c.fila[0][0].estado == "hello"); c.enviado = None; c._envia(c._da_fila()); confere("...e volta a falar", Falso.pedidos[-1] == "A hello", Falso.pedidos)
     confere("alerta padrão em 80 °C", cfg["temperatura"]["alerta"] == 80)
+    (T / "negativo.toml").write_text("dormir_minutos = -5\nocioso_minutos = 1.5\n[diagnostico]\nrepetir_minutos = -1\n")
+    neg = upsond.ler_config(T / "negativo.toml")      # -5 deixava o display sempre dormindo
+    confere("tempo negativo no config.toml é ignorado", (neg["dormir_minutos"], neg["ocioso_minutos"], neg["diagnostico"]["repetir_minutos"]) == (30, 1.5, 30), neg)
     confere("nenhum erro no registro", "Traceback" not in (T / "log").read_text() and "Erro inesperado" not in (T / "log").read_text(), (T / "log").read_text())
 finally:
     if "srv" in globals() and srv.poll() is None:

@@ -666,7 +666,6 @@ class BarrasDeProgresso:
 
     def _acompanha(self):
         for barra in list(self.vistas):
-            b = self.vistas[barra]
             try:
                 barra.clear_cache_single() if hasattr(barra, "clear_cache_single") else barra.clear_cache()
                 if not barra.get_state_set().contains(self.A.StateType.SHOWING):

@@ -42,13 +42,21 @@ def _escuta(cmd, ao_ler, vivo):
         while vivo():
             try:
                 p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=AMBIENTE)
-                _abertos.add(p)
+            except OSError:
+                time.sleep(10)
+                continue
+            _abertos.add(p)
+            try:
                 with p:
                     for linha in p.stdout:
-                        ao_ler(linha.decode(errors="replace"))
-                _abertos.discard(p)
+                        try:
+                            ao_ler(linha.decode(errors="replace"))
+                        except Exception as e:       # uma linha estranha não pode calar a escuta para sempre
+                            print(f"Erro inesperado lendo {cmd[0]}: {type(e).__name__}: {e}", flush=True)
             except OSError:
                 pass
+            finally:
+                _abertos.discard(p)
             time.sleep(10)
     threading.Thread(target=trabalho, daemon=True, name=cmd[0]).start()
 

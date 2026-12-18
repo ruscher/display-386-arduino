@@ -88,7 +88,10 @@ def ler_config(caminho=RAIZ / "config.toml"):
         for k, v in origem.items():
             if isinstance(v, dict) and isinstance(destino.get(k), dict):
                 continue                       # seção, tratada à parte
-            if k in destino and (type(v) is type(destino[k]) or k.endswith("_minutos") and type(v) is float and v >= 0):
+            minutos = k.endswith("_minutos")
+            if minutos and type(v) in (int, float) and v < 0:
+                avisar(f"config.toml: ignorei '{k}' (tempo negativo; use 0 para desligar)")
+            elif k in destino and (type(v) is type(destino[k]) or minutos and type(v) is float):
                 destino[k] = v
             else:
                 avisar(f"config.toml: ignorei '{k}' (nome desconhecido ou tipo errado)")
