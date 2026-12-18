@@ -1,0 +1,52 @@
+# Configuração do display UPSON 188. Depois de mudar: systemctl --user restart upson
+
+porta = ""               # vazio = descobre sozinho; ou "/dev/ttyACM0"
+brilho = 63              # 1 (fraco) a 63 (forte)
+brilho_dormindo = 12
+ocioso_minutos = 2       # sem mouse/teclado por este tempo, começam as animações (0 = sempre animações)
+dormir_minutos = 30      # e por este tempo, a carinha dorme (0 = nunca)
+porta_http = 8188        # painel em http://localhost:8188
+
+[temperatura]
+mostrar = true           # enquanto você usa o computador, mostra a temperatura do processador
+alerta = 80              # a partir de tantos °C, passa "WARNING TEMPERATURA ALTA", pisca com fogo e toca a música
+                         # "cpu_quente" do musicas.txt (0 = nunca)
+
+[turbo]
+desempenho = true        # o botão turbo muda o desempenho do computador (perfis de energia do sistema, sem senha)
+perfil_ligado = "performance"     # "performance" (máximo), "balanced" (normal) ou "power-saver" (econômico)
+perfil_desligado = "balanced"
+notificar = true         # ao apertar o botão, uma notificação na tela conta o desempenho
+
+[diagnostico]
+ligado = true            # vigia a saúde do computador: bipes, código e o nome do problema no display
+bipes = true             # false = só mostra, sem som
+autoteste = true         # ao ligar, se estiver tudo certo: "TUDO OK" e um bipe curto
+repetir_minutos = 30     # enquanto o problema continuar, avisa de novo (falhas graves: três vezes mais; 0 = só uma vez)
+critica = 90             # a partir de tantos °C é falha grave, código F1 (0 = nunca)
+disco_alerta = 90        # % de uso do disco para avisar; lotado (98%) é falha grave
+ignorar_servicos = []    # serviços que falham e não importam, ex.: ["nmb"]
+
+[detectar]
+barras_de_progresso = true   # barras dentro das janelas (GTK/Qt)
+titulos_de_janelas = true    # títulos como "Copiando 45%"
+programas = true             # pacman, yay, pip, cp, rsync, wget...
+downloads = true             # arquivos .part/.crdownload crescendo
+janela_nova = true           # pisca quando uma janela abre
+janela_de_erro = true        # código A2, dois bipes, quando aparece uma janela ou aviso de erro
+notificacoes = true          # um envelope quando chega um aviso na área de trabalho
+jogos = true                 # "1UP" e ping-pong enquanto um jogo está aberto
+musica = true                # barras que dançam com o som de verdade
+filmes = true                # vídeo em tela cheia: contagem de cinema, com brilho baixo
+microfone = true             # "no Ar" enquanto algum programa usa o microfone
+volume = true                # mostra o número quando você mexe no volume
+usb = true                   # "USb" ao ligar ou tirar um aparelho
+rede = true                  # avisa quando a rede cai (código A7) e quando volta
+tela_bloqueada = true
+hora_cheia = true            # mostra a hora quando ela vira
+processador = true           # processador acima do limite por alguns segundos
+processador_limite = 90
+pastas_de_download = ["~/Downloads"]
+jogos_extras = []            # nomes de programas que são jogos e não estão na categoria Jogos do menu
+ignorar_programas = []       # nomes de processos, ex.: ["ffmpeg"]
+ignorar_janelas = []         # nomes de aplicativos na acessibilidade, ex.: ["Telegram"]

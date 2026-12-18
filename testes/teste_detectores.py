@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Testa os detectores com programas de verdade (abre janelas do zenity/yad por alguns segundos)."""
+import os, subprocess, sys, tempfile, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "servico"))
+import detectores as d
+
+os.environ.pop("NO_AT_BRIDGE", None)
+falhas = total = 0
+def confere(nome, cond, info=""):
+    global falhas, total
+    total += 1; falhas += not cond
+    print("ok   " if cond else "FALHA", nome, info)
+
+for t, esp in [("Copiando 45%", ("copiando", 45)), ("12.5% - foo", (None, 12)), ("foto.png", None),
+               ("150% zoom", None), ("Aguarde... 10 %", ("aguardando", 10))]:
+    confere(f"título {t!r}", d.analisa_titulo(t) == esp, d.analisa_titulo(t))
+
+p = d.Processos(); p.ler(); t = time.time()
+for _ in range(5): p.ler()
+confere("varredura rápida de processos", (time.time() - t) / 5 < 0.05, f"{(time.time() - t) * 200:.1f} ms")
+
+barras, jan = d.BarrasDeProgresso(), d.Janelas()
+jan.ler(); time.sleep(0.5)
+
+def olha(seg):
+    """Faz o papel do serviço por alguns segundos e devolve tudo o que foi visto."""
+    global erro
+    vistos, nova, erro = [], False, False
+    fim = time.time() + seg
+    while time.time() < fim:
+        jan.ler(); nova |= jan.nova; erro |= jan.erro
+        barras.interessar(*jan.interessantes())
+        r = barras.ler()
+        if r and (not vistos or vistos[-1] != r): vistos.append(r)
+        time.sleep(0.25)
+    return vistos, nova
+
+for prog, estado in ((["zenity", "--progress", "--title=Instalando pacote"], "instalando"),
+                     (["yad", "--progress", "--title=Teste simples"], "progresso")):
+    z = subprocess.Popen(prog, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    z.stdin.write("5\n"); z.stdin.flush()
+    vistos, nova = olha(6)
+    confere("barra não é janela de erro", not erro and barras.acontecimentos()[0] == 0)
+    for n in range(10, 80, 10):
+        z.stdin.write(f"{n}\n"); z.stdin.flush(); vistos += olha(1)[0]
+    confere("barra do " + prog[0], any(v[0] == estado and (v[1] or 0) >= 60 for v in vistos), vistos)
+    confere("janela nova do " + prog[0], nova)
+    for n in (90, 100): z.stdin.write(f"{n}\n"); z.stdin.flush(); olha(1)
+    confere("percebe os 100%", barras.acontecimentos()[1] == 1)
+    z.kill(); z.wait(); olha(2)
+    confere("barra some ao fechar", barras.ler() is None, barras.ler())
+z = subprocess.Popen(["zenity", "--progress", "--pulsate", "--title=Aguarde"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+v, _ = olha(7); confere("barra de vai-e-vem", ("aguardando", None) in v, v); z.kill(); z.wait()
+
+# janelas de erro, pelo título ou pelo texto de dentro; uma pergunta comum não é erro
+for args, esp in ((["--error", "--text=Não deu"], True), (["--info", "--title=Aviso", "--text=A gravação falhou no meio"], True),
+                  (["--question", "--title=Pergunta", "--text=Salvar o arquivo?"], False)):
+    z = subprocess.Popen(["zenity", *args], stderr=subprocess.DEVNULL); olha(4)
+    confere(f"janela de erro {args[:2]} -> {esp}", (erro or bool(barras.acontecimentos()[0])) == esp); z.kill(); z.wait(); olha(1)
+for t, esp in (("Erro ao abrir o arquivo", 1), ("Falha na gravação", 1), ("Nenhum erro encontrado", 0), ("Operation failed", 1), ("Terror na floresta", 0), ("0 errors", 0)):
+    confere(f"texto de erro {t!r}", bool(d.ERRO.search(t)) == bool(esp))
+confere("título de página não é erro", d.TITULO_LIVRE.search("firefox") and not d.TITULO_LIVRE.search("zenity"))
+
+with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:
+    f = Path(tmp) / "grande"
+    with open(f, "wb") as h: h.truncate(400 * 1024 * 1024)
+    r = os.open(f, os.O_RDONLY)
+    c = subprocess.Popen(["dd", f"if={f}", "of=/dev/stdout", "bs=1M"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    c.stdout.read(200 * 1024 * 1024); time.sleep(0.2)
+    v = p.ler(); c.stdout.close(); c.wait(); os.close(r)
+    confere("cópia com percentual real", v and v[0] == "copiando" and 45 <= v[1] <= 55, v)
+
+    dl = d.Downloads([tmp]); dl.ler()
+    q = Path(tmp) / "x.iso.part"; q.write_bytes(b"1"); dl.ler(); q.write_bytes(b"123")
+    confere("download crescendo", dl.ler() == ("baixando", None) and not dl.concluidos)
+    q.rename(Path(tmp) / "x.iso"); r = dl.ler(); confere("download terminou", r is None and dl.concluidos == 1, (r, dl.concluidos))
+    q.write_bytes(b"1"); dl.ler(); q.write_bytes(b"12"); dl.ler(); q.unlink(); r = dl.ler(); time.sleep(.6); n = dl.concluidos; dl.ler()
+    confere("download cancelado não comemora", r is None and n == dl.concluidos == 0)
+    q.write_bytes(b"1"); q.rename(Path(tmp) / "pequeno.txt"); dl.ler(); confere("download de menos de 1 segundo também conta", dl.concluidos == 1)
+    (Path(tmp) / "a").write_bytes(b"1"); (Path(tmp) / "a").rename(Path(tmp) / "b"); dl.ler(); time.sleep(.6); dl.ler(); confere("renomear um arquivo comum não conta", dl.concluidos == 0)
+    fora = Path(tmp) / "outra"; fora.mkdir(); g = open(fora / "y.zip.crdownload", "wb"); dl.ver_extras = 0
+    dl.ler([os.getpid()]); g.write(b"1"); g.flush(); dl.ler([os.getpid()]); g.write(b"1"); g.flush(); r = dl.ler([os.getpid()]); g.close()
+    (fora / "y.zip.crdownload").rename(fora / "y.zip"); dl.ler(); confere("download em outra pasta (Salvar como)", r == ("baixando", None) and dl.concluidos == 1, (r, dl.concluidos))
+
+    # jogos: os do menu, os do Steam; a loja aberta não é jogo
+    dorme = Path(tmp) / "jogo-teste"; dorme.write_text("#!/bin/sh\nsleep 30\n"); dorme.chmod(0o755); k = subprocess.Popen([dorme]); time.sleep(2.2)
+    x = d.Processos(jogos={"jogo-teste"}); x.ler(); confere("jogo aberto", x.jogando)
+    d._Cache.ate = {}; x = d.Processos(); x.ler(); confere("detecção de jogos desligada", not x.jogando); d._Cache.ate = {}
+    k.kill(); k.wait()
+confere("loja não é jogo", not d.jogos_instalados() & {"steam", "lutris"}, d.jogos_instalados())
+d._Cache.ate = {}
+
+# ---- sinais do sistema
+import json, sinais as S
+def aviso(titulo, corpo="", troca=0, **dicas): return json.dumps({"member": "Notify", "payload": {"data": ["app", troca, "", titulo, corpo, [], {k.replace("_", "-"): {"data": v} for k, v in dicas.items()}, -1]}})
+for a, esp in ((aviso("Download concluído", "foto.png"), "concluido"), (aviso("Oi", "tudo bem?"), "mensagem"), (aviso("Erro ao montar"), "erro"),
+               (aviso("Disco", "a leitura falhou", urgency=2), "erro"), (aviso("Volume", value=40), None), (aviso("Faixa", troca=7), None), ("lixo", None), ("[]", None)):
+    confere(f"aviso -> {esp}", S.Avisos.tipo(a) == esp, S.Avisos.tipo(a))
+toca = lambda **k: {"corked": False, "mute": False, "properties": {"application.name": "Firefox"}, **k}
+confere("som tocando", S.Som.ouvindo([toca()]) and not S.Som.ouvindo([toca(corked=True)]) and not S.Som.ouvindo([toca(mute=True)])
+        and not S.Som.ouvindo([toca(properties={"media.role": "event"})]) and not S.Som.ouvindo([]))
+fontes = [{"index": 1, "name": "saida.monitor"}, {"index": 2, "name": "microfone"}]
+confere("microfone", S.Som.gravando([{"source": 2, "properties": {}}], fontes) and not S.Som.gravando([{"source": 1, "properties": {}}], fontes)
+        and not S.Som.gravando([{"source": 2, "properties": {"media.name": "Peak detect"}}], fontes))
+import array, math
+class B(S.Barras):
+    def __init__(self): self.teto, self.media = 60.0, 0.0
+b = B(); bloco = lambda e, r: array.array("h", [v for i in range(660) for v in (int(e * math.sin(i * .3)), int(r * math.sin(i * .3)))]).tobytes()
+for _ in range(20): b.calcula(bloco(9000, 900))
+e, r, _ = b.calcula(bloco(9000, 900)); confere("barras: o lado mais forte fica mais alto", e == 4 and r < 3, (e, r))
+confere("barras: silêncio", b.calcula(bloco(0, 0)) == (0, 0, 0)); confere("barras: pancada", [b.calcula(bloco(300, 300)) for _ in range(30)] and b.calcula(bloco(9000, 9000))[2] == 1)
+with tempfile.TemporaryDirectory() as tmp:
+    def liga(n, v): (Path(tmp) / n).mkdir(); (Path(tmp) / n / "idVendor").write_text(v + "\n")
+    liga("1-1", "8087"); u = S.Usb(tmp); confere("usb: nada novo", u.ler() is None); liga("1-2", "0781"); confere("usb: entrou", u.ler() == "usb" and u.ler() is None)
+    import shutil; shutil.rmtree(Path(tmp) / "1-2"); confere("usb: saiu", u.ler() == "usb_sai"); liga("1-3", "2341"); confere("usb: o Arduino não conta", u.ler() is None)
+    rota = Path(tmp) / "route"; rota.write_text("Iface Dest\neth0 00000000 0101A8C0 0003 0 0 100 0\n"); r = S.Rede(tmp, demora=0)
+    confere("rede: começo não avisa", r.ler() is None); rota.write_text("Iface Dest\n"); confere("rede: caiu", r.ler() == "semrede" and r.ler() is None)
+    rota.write_text("Iface Dest\neth0 00000000 0101A8C0 0003 0 0 100 0\n"); confere("rede: voltou", r.ler() == "comrede")
+confere("não está desligando", S.desligando() is False)
+confere("tempo parado", jan.segundos_parado() >= 0, (type(jan).__name__, jan.segundos_parado()))
+print(f"{total - falhas}/{total} testes passaram"); sys.exit(bool(falhas))

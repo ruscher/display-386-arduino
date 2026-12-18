@@ -1,0 +1,124 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Display UPSON 188 no Arduino: passo a passo</title><link rel="stylesheet" href="estilo.css"></head><body>
+<nav class="topo"><div><a href="index.html" aria-current="page">Montagem</a><a href="calibrar.html">Calibração</a><a href="turbo.html">Turbo e música</a><a href="diagnostico.html">Diagnóstico</a><a href="simulador.html">Simulador</a><span id="estado"></span></div></nav>
+<header class="topo"><h1>Display UPSON 188 no Arduino Uno</h1>
+<p>Como ligar o display do gabinete 386/486 ao Arduino e fazê-lo reagir ao Big WindowMaker. Siga os passos na ordem: cada um confere o anterior.</p></header>
+<main>
+<section id="inicio"><h2>Como vai ficar</h2><div class="dupla"><div class="visor" id="visor"></div><div>
+<p>Na placa original, os jumpers pretos deixam só dois números fixos. Vamos <b>tirar os jumpers</b> e ligar cada barrinha a um pino do Arduino. Assim o display mostra qualquer número de 0 a 199 e qualquer desenho, e o botão turbo e o speaker funcionam junto.</p>
+<p><b>A ordem dos fios não importa.</b> No fim, a calibração descobre qual fio acende qual barrinha.</p></div></div>
+<div class="escolha"><h3>O que você tem em mãos?</h3><p>Os desenhos e as instruções desta página mudam conforme a resposta.</p>
+<div class="linha"><span>Protoboard</span><button data-escolha="proto=830">830 furos (grande, com trilhas coloridas)</button><button data-escolha="proto=170">170 furos (mini, a da foto)</button></div>
+<div class="linha"><span>Resistores</span><button data-escolha="r=0">Não tenho</button><button data-escolha="r=1">Tenho 16 de 330&nbsp;Ω</button></div>
+<p class="so-sem"><b>Dá para montar tudo sem resistores.</b> Com o display ligado no <b>3.3V</b>, e não no 5V, o resistor que já existe na placa limita a corrente sozinho, e o brilho fica quase igual.</p>
+<p class="so-com">Com um resistor por barrinha, o display é ligado no <b>5V</b>.</p></div>
+<ol><li><a href="#material">Separar o material</a></li><li><a href="#placa">Conhecer as placas</a></li><li><a href="#teste">Testar o display antes de mexer</a></li><li><a href="#jumpers">Tirar os jumpers e a chave</a></li><li><a href="#som">Ligar o speaker e o botão turbo</a></li><li><a href="#achar">Achar o pino de cada barrinha</a></li><li><a href="#ligar">Ligar os 15 fios</a></li><li><a href="#calibrar">Calibrar</a></li><li><a href="#usar">Usar no Window Maker</a></li><li><a href="diagnostico.html">Entender os bipes e códigos de diagnóstico</a></li></ol></section>
+
+<section id="material"><h2>1. Separe o material</h2>
+<p>Antes de tudo, com o Arduino na USB, grave o programa novo: <code>./gravar-arduino.sh</code>. As páginas e o serviço precisam da versão 4.0.</p>
+<div class="rolagem"><table><thead><tr><th>Quantidade</th><th>Peça</th><th>Para quê</th></tr></thead><tbody>
+<tr><td>1</td><td>Arduino Uno R3 e cabo USB</td><td>Você já tem</td></tr>
+<tr><td>1</td><td>Placa do display UPSON, chave turbo e speaker</td><td>Você já tem</td></tr>
+<tr class="so-830"><td>1</td><td>Protoboard de 830 furos</td><td>Usamos as fileiras 3 a 32. As trilhas vermelha e azul ficam livres</td></tr>
+<tr class="so-170"><td>1</td><td>Protoboard mini de 170 furos</td><td>Tem 17 fileiras e usamos até 16</td></tr>
+<tr class="so-com"><td>16 (+1)</td><td>Resistores de 330&nbsp;Ω (laranja, laranja, marrom)</td><td>Um por barrinha. Servem de 220&nbsp;Ω a 1&nbsp;kΩ, todos iguais</td></tr>
+<tr><td>19</td><td>Fios macho–macho</td><td>15 do Arduino à protoboard, 2 do speaker e 2 da chave</td></tr>
+<tr><td>17</td><td>Fios macho–fêmea</td><td>Da protoboard aos pinos do display, e a energia dele</td></tr></tbody></table></div>
+<p class="so-sem"><b>Faltou fio?</b> Um macho–fêmea pode ir direto do Arduino ao display, sem passar pela protoboard. O efeito é o mesmo.</p></section>
+
+<section id="placa"><h2>2. Conheça as placas</h2>
+<figure id="fig-verso"></figure>
+<figure id="fig-arduino"></figure>
+<div class="aviso"><b>Conte os furos, não confie só no texto.</b> Vistos de cima, os nomes impressos parecem deslocados em relação aos furos, porque o conector é alto. No lado esquerdo, de cima para baixo: um furo sem nome, IOREF, RESET, <b>3.3V</b> (quarto), <b>5V</b> (quinto), GND e GND. O A5 é o último de baixo.</div>
+<h3>A protoboard</h3><p>Os 5 furos de uma mesma <b>fileira</b> (um número), de um lado do vão central, são ligados por dentro: A, B, C, D e E entre si, e F, G, H, I e J entre si. O vão separa os dois lados.</p></section>
+
+<section id="teste"><h2>3. Teste o display antes de mexer</h2>
+<p>Se o seu já acendeu 100 e 133 com a chave turbo, pule para o passo 4. Este teste usa o display do jeito original, com os jumpers no lugar.</p>
+<ol><li>Tire o cabo USB do Arduino.</li><li>Ligue o <b>5V</b> do Arduino ao pino <b>5V</b> do display (fio vermelho).</li><li>Ligue um <b>GND</b> do Arduino ao pino <b>G</b> vizinho (fio preto).</li><li>Confira os dois fios e recoloque o USB.</li></ol>
+<figure id="fig-teste"></figure>
+<div class="perigo"><b>O 5V e o G são vizinhos.</b> Se os fios se tocarem, a USB entra em curto. Monte sempre com o cabo USB desligado.</div>
+<p>Talvez acendam só algumas barrinhas, ou nenhuma; é normal. Com outro fio, encoste o pino <b>N</b> no outro <b>G</b>: deve aparecer um número. Depois faça o mesmo com o <b>T</b>: deve aparecer o do “turbo”. Se nada acender em nenhum dos casos, veja os <a href="#problemas">problemas comuns</a>.</p></section>
+
+<section id="jumpers"><h2>4. Tire os jumpers e a chave</h2>
+<ol><li>Desligue o USB e solte todos os fios do display, inclusive o conector da chave turbo (T, G e N).</li><li>Puxe todos os jumpers pretos para cima, com a unha ou uma pinça. São 15: 8 no lado TENS (contando o bloco do “1”) e 7 no ONES.</li><li>Guarde-os. A foto acima serve para voltar ao original.</li>
+<li>Ligue o fio vermelho: <span class="so-sem"><b>3.3V</b> do Arduino ao pino <b>5V</b> do display. É este mesmo: o pino se chama 5V, mas vai receber 3.3V.</span><span class="so-com"><b>5V</b> do Arduino ao pino <b>5V</b> do display.</span></li></ol>
+<div class="perigo so-sem"><b>Daqui em diante, nunca ligue o display no furo 5V.</b> Sem resistores, o 5V passaria do limite dos pinos do Arduino. O programa mede a tensão e se recusa a acender se perceber esse engano, mas confira antes de ligar o USB.</div>
+<p>O display não precisa mais de nenhum fio no GND. Segure a placa sempre na posição dos desenhos: vista por trás, com a palavra <b>UPSON embaixo</b> e TENS à esquerda.</p></section>
+
+<section id="som"><h2>5. Ligue o speaker e o botão turbo</h2>
+<p>São só quatro fios e não passam pela protoboard. A página <a href="turbo.html">Turbo e música</a> mostra o desenho e um painel ao vivo, para conferir na hora.</p>
+<p><a class="botao forte" href="turbo.html">Ligar o speaker e o turbo</a></p></section>
+
+<section id="achar"><h2>6. Ache o pino de cada barrinha</h2>
+<p>Não existe manual conhecido desta placa, então vamos descobrir encostando uma <b>ponta de prova</b>. O Arduino mede cada pino antes de acender e não aciona se for um pino de energia.</p>
+<ol><li>Com o USB desligado, confira o fio vermelho do passo 4.</li><li class="so-sem">Encaixe um fio macho–fêmea no <b>A0</b> do Arduino. A ponta fêmea é a ponta de prova.</li><li class="so-com">Ligue o <b>A0</b> do Arduino a um <b>resistor de 330&nbsp;Ω</b>, pela protoboard, e o outro lado do resistor a um fio solto: é a ponta de prova.</li><li>Nenhum outro fio de barrinha deve estar ligado ainda. Ligue o USB e clique no botão abaixo.</li><li>Encoste a ponta em cada pino dos jumpers. Quando uma barrinha acender, <b>clique no pino</b> no desenho e depois <b>na barrinha</b>. Fica salvo neste navegador.</li></ol>
+<div class="linha"><button id="prova-liga" class="forte">Ligar a ponta de prova</button></div><p class="aviso" id="prova-erro" hidden></p>
+<div class="sinais"><div class="sinal" id="s-prova">Ponta de prova<b>Desligada</b></div></div>
+<figure id="fig-prova"></figure>
+<div class="aviso"><b>Nesta placa os pinos já foram medidos; pode pular para o passo 7.</b> Nas linhas 2, 6, 10 e 14 a barrinha está na coluna <b>de fora</b>; nas linhas 4, 8 e 12, na coluna <b>de dentro</b>. O “1” está no bloco extra de baixo, na coluna 3, linha 15. Use a ponta de prova só se a conferência dos fios apontar um erro.</div>
+<div class="dupla"><figure id="fig-mapa" style="margin:0"></figure><div><p class="grande" id="mapa-msg" aria-live="polite"></p><div class="visor" id="mapa-visor"></div>
+<div class="linha"><button id="mapa-limpa">Limpar este pino</button><button id="mapa-zera">Recomeçar</button></div><p id="mapa-conta"></p></div></div></section>
+
+<section id="ligar"><h2>7. Ligue os 15 fios</h2>
+<p class="so-sem">Cada barrinha ocupa uma fileira: o fio do Arduino entra no furo <b>A</b> e o do display no furo <b>E</b> da mesma fileira.</p>
+<p class="so-com">Cada barrinha ocupa uma fileira: fio do Arduino no furo <b>A</b>, resistor atravessando o vão de <b>D</b> a <b>G</b> e fio do display em <b>J</b>.</p>
+<p>A protoboard está desenhada de pé, com a fileira 1 em cima. <span class="so-830">Usamos uma fileira sim, outra não, para sobrar espaço para os dedos.</span></p>
+<div class="perigo"><b>USB desligado</b> durante toda a montagem. Tire a ponta de prova do A0. Nenhuma barrinha vai ligada ao GND.</div>
+<div class="linha"><button id="fio-ant">← Anterior</button><button id="fio-prox" class="forte">Próximo fio →</button><button id="fio-todos" aria-pressed="true">Ver todos</button></div>
+<p class="grande" id="fio-msg" aria-live="polite"></p>
+<figure id="fig-ligar"></figure>
+<p id="fio-aviso"></p>
+<div class="rolagem"><table id="tabela"><thead><tr><th>Fio</th><th>Arduino</th><th>Entra no furo</th><th class="so-com">Resistor</th><th>Sai do furo</th><th>Pino do display</th><th>Barrinha</th></tr></thead><tbody></tbody></table></div>
+<p class="so-sem"><b>Quando comprar os resistores:</b> passe o fio do display do furo E para o J, ponha o resistor de D a G e mude a resposta no começo desta página. Só então passe o fio vermelho para o 5V e refaça a calibração.</p></section>
+
+<section id="calibrar"><h2>8. Calibre</h2>
+<p>Ligue o USB e abra a calibração. Comece pela conferência dos fios, que mostra ao vivo quais chegaram a uma barrinha. Depois, o Arduino acende um fio por vez e você clica na barrinha que acendeu. Leva cerca de um minuto, e fica gravado no próprio Arduino.</p>
+<p><a class="botao forte" href="calibrar.html">Abrir a calibração</a></p></section>
+
+<section id="usar"><h2>9. Use no Window Maker</h2>
+<p>O serviço <code>upson</code> inicia junto com a sua sessão e faz tudo sozinho:</p>
+<div class="rolagem"><table><thead><tr><th>O que acontece no computador</th><th>O que o display mostra</th></tr></thead><tbody>
+<tr><td>Você está usando o computador</td><td>A temperatura do processador: o termômetro sobe, “°C” e o número</td></tr>
+<tr><td>Processador a 80&nbsp;°C ou mais</td><td>Passa “WARNING TEMPERATURA ALTA” e toca Thriller; depois, fogo e a temperatura piscando. O aviso passa de novo a cada 40 segundos enquanto estiver quente</td></tr>
+<tr><td>Liga (ou volta da suspensão)</td><td>“HELLo” passa e a barra vai e volta enquanto o sistema carrega</td></tr>
+<tr><td>Desliga, reinicia ou suspende</td><td>“bYE” passa duas vezes, os olhos se fecham e o display apaga</td></tr>
+<tr><td>Download, instalação, cópia, barra de progresso ou “aguarde”</td><td>A barra que vai de um lado para o outro, alternando com o percentual quando ele é conhecido</td></tr>
+<tr><td>Qualquer uma delas termina</td><td>“ConCLUIdo”, a carinha feliz e o Tema da Vitória no speaker. Download cancelado não comemora</td></tr>
+<tr><td>Liga e está tudo em ordem</td><td>“TUDO OK” e um bipe curto, como nas placas-mãe antigas</td></tr>
+<tr><td>Algum problema: erro, programa que fechou, disco, memória, serviço…</td><td>Um código, com o mesmo número de bipes, e o nome do problema. A lista está em <a href="diagnostico.html">Diagnóstico</a></td></tr>
+<tr><td>Música tocando</td><td>Barras que acompanham o som de verdade: canal esquerdo na dezena, direito na unidade, e o “1” nas pancadas</td></tr>
+<tr><td>Jogo aberto</td><td>“1UP” e uma partida de pingue-pongue</td></tr>
+<tr><td>Vídeo em tela cheia</td><td>A contagem 3, 2, 1 dos filmes antigos e a película rodando, com brilho baixo</td></tr>
+<tr><td>Microfone em uso</td><td>“no Ar”. Enquanto isso, as músicas de aviso não tocam</td></tr>
+<tr><td>Chega uma notificação</td><td>Um envelope</td></tr>
+<tr><td>Volume do som muda</td><td>O número do volume, ou “MUdo”</td></tr>
+<tr><td>Aparelho USB entra ou sai</td><td>“USb” chegando ou indo embora</td></tr>
+<tr><td>A rede cai ou volta</td><td>Código A7, sete bipes e “SEM rEdE”; ou “rEdE on”</td></tr>
+<tr><td>Tela bloqueada</td><td>“bLoqUEAdo” e olhinhos espiando, com brilho baixo</td></tr>
+<tr><td>Hora cheia</td><td>O número da hora</td></tr>
+<tr><td>Compilação ou processador acima de 90%</td><td>Um 8 correndo sem parar</td></tr>
+<tr><td>Botão turbo</td><td>O computador passa para o desempenho máximo (ligado) ou normal (desligado). O número sobe ou desce até 133 (ligado) ou 66 (desligado), com a música; depois, barras dançam enquanto ela toca</td></tr>
+<tr><td>2 minutos sem mouse nem teclado</td><td>O show: carinhas (feliz, brava, chorando, rindo…), letreiros (BigLinux, WindowMaker…), cobrinha, fogos, roleta, e a temperatura de vez em quando</td></tr>
+<tr><td>30 minutos sem mouse nem teclado</td><td>A carinha dorme, com brilho baixo, e diz “oi” quando você volta</td></tr></tbody></table></div>
+<h3>Pelo terminal</h3>
+<pre>upson status              # o que está aparecendo
+upson temperatura         # fica nela; volte com: upson auto
+upson progresso 45
+upson rodar yay -Syu      # mostra o percentual do terminal; no fim, "Concluído" com música, ou "Erro"
+upson diagnostico         # confere o computador agora e explica os problemas
+upson texto "ola mundo"   # passa o que você escrever
+upson concluir            # comemora agora: bom para o fim dos seus scripts
+upson demo                # mostra todas as animações</pre>
+<p>Para mudar brilho, tempos, alerta de temperatura e o que é detectado, edite <code>config.toml</code> e rode <code>systemctl --user restart upson</code>. Para criar desenhos, edite <code>servico/animacoes.py</code> e rode <code>./gravar-arduino.sh</code>.</p></section>
+
+<section id="problemas"><h2>Problemas comuns</h2>
+<h3>Nada acende no teste do passo 3</h3><p>Confira se o fio está no furo 5V (o quinto de cima para baixo do lado esquerdo) e não no 3.3V ou Vin. Se estiver certo, a placa pode ser do tipo contrário (catodo comum). Nesse caso são necessários os resistores: monte com eles e use “Nada acende em nenhum fio” na calibração.</p>
+<h3>“Display no 5V: passe para o 3.3V”</h3><p>O Arduino mediu tensão demais para a montagem sem resistores e não acendeu nada. Mude o fio vermelho para o furo 3.3V, o quarto de cima para baixo. O display acende sozinho em seguida. Se você tem resistores, marque isso no começo desta página e refaça a calibração.</p>
+<h3>Uma barrinha não acende</h3><p>Troque o fio dela por um que funciona. Se a falha mudar de lugar, é o fio; se continuar, a barrinha pode estar queimada. A calibração aceita pular.</p>
+<h3>Aparecem desenhos sem sentido</h3><p>Falta calibrar, ou algum fio mudou de lugar. Refaça a <a href="calibrar.html">calibração</a>.</p>
+<h3>“Arduino desconectado” ou “programa de outra versão”</h3><p>Veja o motivo com <code>upson status</code>. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode <code>./gravar-arduino.sh</code>.</p>
+<h3>O display congela, pisca ou recomeça do nada</h3><p>O Arduino e o serviço agora se recuperam sozinhos e anotam o motivo. Rode <code>upson diagnostico</code> e veja <a href="diagnostico.html#travamentos">Se o Arduino travar</a>.</p>
+<h3>O display anima, mas não reage ao computador</h3><p>O serviço está parado e o Arduino assumiu sozinho. Rode <code>systemctl --user restart upson</code> e veja as mensagens com <code>journalctl --user -u upson -n 30</code>.</p>
+<h3>Quero o programa antigo do Arduino de volta</h3><p>O original, um tocador de melodias, foi salvo em <code>backup/</code>. Rode <code>./gravar-arduino.sh --restaurar</code>.</p></section>
+<footer>Fotos da sua placa. Os desenhos de fios e pinos foram feitos sobre elas.</footer>
+</main><script src="animacoes.js"></script><script src="comum.js"></script><script src="montagem.js"></script></body></html>

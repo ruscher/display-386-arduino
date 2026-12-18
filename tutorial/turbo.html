@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Botão turbo e música</title><link rel="stylesheet" href="estilo.css"></head><body data-ritmo="700">
+<nav class="topo"><div><a href="index.html">Montagem</a><a href="calibrar.html">Calibração</a><a href="turbo.html" aria-current="page">Turbo e música</a><a href="diagnostico.html">Diagnóstico</a><a href="simulador.html">Simulador</a><span id="estado"></span></div></nav>
+<header class="topo"><h1>Botão turbo e música</h1><p>Turbo ligado: 133, com Star Wars e Smooth Criminal se alternando. Turbo desligado: 66, com Walk of Life e Money for Nothing. Se o processador chegar a 80&nbsp;°C, toca Thriller. São quatro fios, sem resistores e sem protoboard.</p></header>
+<main>
+<section><h2>Painel ao vivo</h2><p>Deixe esta parte aberta enquanto monta: ela mostra o que o Arduino está sentindo.</p>
+<p class="aviso" id="erro" hidden></p>
+<div class="sinais"><div class="sinal" id="s-turbo">Botão turbo<b>…</b></div><div class="sinal" id="s-speaker">Speaker<b>…</b></div><div class="sinal" id="s-musica">Música<b>…</b></div><div class="sinal" id="s-desempenho">Desempenho do computador<b>…</b></div></div>
+<div class="linha" id="botoes"></div></section>
+
+<section><h2>1. Ligue o speaker</h2>
+<p>O conector do speaker tem 4 furos, mas só os das pontas são usados. Encaixe um fio macho–macho em cada um.</p>
+<div class="rolagem"><table><tbody><tr><th>Speaker</th><th>Arduino</th></tr><tr><td>Fio vermelho (primeiro furo)</td><td><b>D9</b></td></tr><tr><td>Fio preto (último furo)</td><td><b>D10</b>, ao lado do D9</td></tr></tbody></table></div>
+<figure id="fig-speaker"></figure>
+<p>Se trocar os dois fios, funciona do mesmo jeito. Clique em <b>starwars</b> no painel acima e deve tocar. <b>Estes fios ficam assim para sempre</b>: o D9 e o D10 não são mais usados pelas barrinhas.</p>
+<div class="aviso"><b>Por que dá para ligar sem resistor.</b> Este speaker é uma bobina de cerca de 16&nbsp;Ω, que direto em um pino comum puxaria corrente demais. O programa manda só pulsos muito curtos, que mantêm a corrente média abaixo de 30&nbsp;mA. Por isso, use <b>somente D9 e D10</b>: só eles têm essa proteção.</div>
+<p>Para ajustar o som, use <code>upson volume 100</code> (0 a 100). O valor definitivo fica na linha <code>volume</code> do <code>musicas.txt</code>.</p></section>
+
+<section><h2>2. Ligue o botão turbo</h2>
+<p>A chave sai do display e vai direto ao Arduino. Assim ela continua funcionando depois que os jumpers forem tirados.</p>
+<ol><li>Tire o cabo USB.</li><li>Solte do display os fios da chave, que estavam em <b>T</b>, <b>G</b> e <b>N</b>.</li><li>Ligue o fio do meio, o que estava no <b>G</b>, a um <b>GND</b> do Arduino.</li><li>Ligue o fio que estava no <b>T</b> ao <b>A5</b> do Arduino, o último furo de baixo do lado esquerdo.</li><li>O fio que estava no <b>N</b> fica solto.</li><li>Recoloque o USB e aperte o turbo.</li></ol>
+<figure id="fig-turbo"></figure>
+<p>Se a chave termina em um conector de três furos, encaixe nele fios macho–macho. O quadro “Botão turbo” deve mudar a cada toque, e a música começa.</p>
+<h3>Ficou ao contrário?</h3><p>Se aparece “Ligado” com o botão solto, passe o fio do A5 para o outro lado do conector, o do N.</p>
+<h3>Não mudou?</h3><p>Confira se o fio do meio está no GND. Para testar o Arduino sem a chave, encoste por um instante um fio do A5 no GND: o quadro deve mudar. É seguro, porque o A5 só escuta.</p></section>
+
+<section><h2>3. LED do turbo (opcional, precisa de um resistor)</h2>
+<div class="perigo"><b>Sem um resistor, não ligue o LED.</b> Ele queima na hora. O resto do projeto funciona sem ele.</div>
+<p>Com um resistor de 330&nbsp;Ω (serve de 220&nbsp;Ω a 1&nbsp;kΩ), o LED acende junto com o turbo e não gasta nenhum pino. O lugar dele na protoboard é fora das fileiras das barrinhas.</p>
+<div class="linha"><button data-escolha="proto=830">Protoboard de 830 furos</button><button data-escolha="proto=170">Mini de 170 furos</button></div>
+<ol id="led"></ol>
+<figure id="fig-led"></figure></section>
+
+<section id="desempenho"><h2>O turbo muda o desempenho</h2>
+<p>O botão funciona como nos computadores 386, mas com os perfis de energia do Linux, os mesmos do menu de energia:</p>
+<div class="rolagem"><table><thead><tr><th>Botão</th><th>Display</th><th>Computador</th></tr></thead><tbody>
+<tr><td><b>Ligado</b></td><td>133</td><td><b>Desempenho máximo</b>: o processador fica sempre na velocidade mais alta</td></tr>
+<tr><td><b>Desligado</b></td><td>66</td><td><b>Normal</b>: ele diminui a velocidade quando não há o que fazer, gasta menos e esquenta menos</td></tr></tbody></table></div>
+<p>A troca leva um ou dois segundos (com o computador muito ocupado, às vezes mais) e não pede senha. Ao ligar o computador, vale a posição em que o botão estiver. Se você mudar o perfil pelo menu de energia, ele fica até o próximo toque no botão.</p>
+<p>A cada toque aparece uma <b>notificação na tela</b> com o desempenho escolhido; a seguinte toma o lugar dela, sem empilhar. Se o sistema não aceitar a troca, a notificação avisa. Ao ligar o computador não há notificação: vale a posição do botão, em silêncio.</p>
+<p><b>O que esperar.</b> O ganho é pequeno e só pode aparecer em tarefas curtas, com o computador folgado. Com ele já ocupado, os dois modos são iguais, porque o normal também sobe para a velocidade máxima.</p>
+<p>Para mudar, na seção <code>[turbo]</code> do <code>config.toml</code>: <code>desempenho = false</code> deixa o botão só com a música; <code>notificar = false</code> tira a notificação; <code>perfil_desligado = "power-saver"</code> usa o modo econômico no lugar do normal. Depois: <code>systemctl --user restart upson</code>.</p></section>
+
+<section><h2>Trocar as músicas</h2><p>As músicas ficam em <code>musicas.txt</code>, no formato RTTTL dos toques de celular. Nas linhas <code>turbo_ligado</code> e <code>turbo_desligado</code>, ponha uma ou mais músicas, que se alternam a cada toque, e o número do display. As linhas <code>concluido</code> (Tema da Vitória) e <code>cpu_quente</code> são as músicas de quando algo termina e do processador quente; apague uma delas para ficar em silêncio. Os bipes de problema são outra coisa: veja <a href="diagnostico.html">Diagnóstico</a>. Depois, rode <code>./gravar-arduino.sh</code>.</p>
+<pre>upson tocar                   # lista as músicas
+upson tocar moneyfornothing
+upson parar
+upson turbo ligado            # igual a apertar o botão</pre></section>
+</main><script src="comum.js"></script><script>
+"use strict";
+const figura = (id, w, h, legenda) => { const f = $(id), s = svg("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": legenda }); f.append(s); const c = document.createElement("figcaption"); c.textContent = legenda; f.append(c); return s; };
+const COR = { verm: "#d8261c", preto: "#222", azul: "#1668a8", roxo: "#7a35b8", amar: "#8a6400" };
+/* Conector da chave: três furos. Devolve o centro de cada um. */
+function desenhaChave(s, x, y) {
+  svg("rect", { x, y, width: 90, height: 190, rx: 8, fill: "#1a1f1c" }, s);
+  svg("path", { d: `M${x + 90},${y + 40} h150 M${x + 90},${y + 95} h150 M${x + 90},${y + 150} h150`, stroke: "#8b918d", "stroke-width": 8 }, s);
+  svg("rect", { x: x + 240, y: y - 10, width: 190, height: 210, rx: 14, fill: "#cfd6d0", stroke: "#8b918d", "stroke-width": 3 }, s); svg("rect", { x: x + 285, y: y + 45, width: 100, height: 100, rx: 10, fill: "#59665f" }, s);
+  svg("text", { x: x + 335, y: y + 104, fill: "#fff", "font-size": 26, "font-weight": 700, "text-anchor": "middle", "font-family": "DejaVu Sans, sans-serif" }, s, "TURBO");
+  return Object.fromEntries(["T", "G", "N"].map((n, i) => { const c = [x + 30, y + 40 + i * 55]; svg("rect", { x: c[0] - 9, y: c[1] - 9, width: 18, height: 18, fill: "#000", stroke: "#777" }, s);
+    svg("text", { x: x + 65, y: c[1] + 8, fill: "#fff", "font-size": 22, "text-anchor": "middle", "font-family": "DejaVu Sans, sans-serif" }, s, n); return [n, c]; }));
+}
+{
+  const s = figura("#fig-speaker", 1500, 1000, "Vermelho do speaker no D9 e preto no D10, o furo logo acima.");
+  const a = poeFoto(s, "arduino", [200, 140, 761, 1000], 0, 0, 1), k = poeFoto(s, "speaker", [320, 400, 760, 300], 800, 340, .9);
+  fio(s, a(FURO.D9), k([352, 493]), COR.verm, 0, 8); fio(s, a(FURO.D10), k([358, 603]), COR.preto, 0, 8);
+  etiqueta(s, a(FURO.D9)[0] - 18, a(FURO.D9)[1] + 18, "D9", COR.verm, "end", 26); etiqueta(s, a(FURO.D10)[0] - 18, a(FURO.D10)[1] - 12, "D10", COR.preto, "end", 26);
+}
+{
+  const s = figura("#fig-turbo", 1500, 1000, "O meio da chave (G) vai ao GND e o lado do T vai ao A5. O N fica solto.");
+  const a = poeFoto(s, "arduino", [200, 140, 761, 1000], 0, 0, 1), c = desenhaChave(s, 950, 500);
+  fio(s, a(FURO.GND2), c.G, COR.preto, 0, 8); fio(s, a(FURO.A5), c.T, COR.azul, 60, 8);
+  etiqueta(s, a(FURO.GND2)[0] - 12, a(FURO.GND2)[1], "GND", COR.preto, "end", 26); etiqueta(s, a(FURO.A5)[0] - 12, a(FURO.A5)[1] + 4, "A5", COR.azul, "end", 26);
+}
+const sLed = figura("#fig-led", 1900, 1060, "Roxo: energia do LED, pelo resistor. Azul: o encontro do A5, da chave e do LED. A bolinha amarela é o LED.");
+aoMudarMontagem.push(() => {
+  sLed.replaceChildren(); const mini = montagem.proto === "170", L = mini ? 16 : 33, M = L + 1, n = x => mini ? x : x.toLowerCase();
+  const a = poeFoto(sLed, "arduino", [200, 140, 761, 1000], 0, 30, 1), { furo, larg } = desenhaProto(sLed, 850, 50, 950), c = desenhaChave(sLed, 850 + larg + 130, 700);
+  fio(sLed, a(FURO.A5), furo("A", M), COR.azul, 60, 6); fio(sLed, furo("E", M), c.T, COR.azul, 0, 6); fio(sLed, a(FURO.GND2), c.G, COR.preto, 200, 6);
+  fio(sLed, a(FURO.IOREF), furo("J", M), COR.roxo, -260, 6);
+  const r1 = furo("D", L), r2 = furo("G", M), g = svg("g", { transform: `translate(${(r1[0] + r2[0]) / 2} ${(r1[1] + r2[1]) / 2}) rotate(${Math.atan2(r2[1] - r1[1], r2[0] - r1[0]) * 180 / Math.PI})` }, sLed); resistor(g, 0, 0, Math.hypot(r2[0] - r1[0], r2[1] - r1[1]));
+  const p = furo("B", L), q = furo("B", M), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; svg("line", { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: "#8b918d", "stroke-width": 5 }, sLed); svg("circle", { cx: m[0], cy: m[1], r: 13, fill: "#ffc400", stroke: "#8a6400", "stroke-width": 3 }, sLed);
+  etiqueta(sLed, a(FURO.IOREF)[0] - 12, a(FURO.IOREF)[1], "IOREF", COR.roxo, "end", 24); etiqueta(sLed, a(FURO.A5)[0] - 12, a(FURO.A5)[1] + 4, "A5", COR.azul, "end", 24); etiqueta(sLed, a(FURO.GND2)[0] - 12, a(FURO.GND2)[1], "GND", COR.preto, "end", 24);
+  $("#led").replaceChildren(...[`Tire o USB. Passe o fio do A5 para o furo ${n("A")}${M} da protoboard e o fio T da chave para o furo ${n("E")}${M}.`,
+    `LED: perna comprida no furo ${n("B")}${L} e perna curta no ${n("B")}${M}.`, `Resistor: do furo ${n("D")}${L} ao ${n("G")}${M}, atravessando o vão.`,
+    `Fio macho–macho: do IOREF do Arduino (o segundo furo de cima do lado esquerdo, que fornece 5V) ao furo ${n("J")}${M}.`, "Recoloque o USB. Se o LED não acender com o turbo ligado, inverta as pernas."]
+    .map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+});
+const falha = t => { $("#erro").hidden = !t; $("#erro").textContent = t || ""; };
+const pede = p => api(p).then(() => falha(), e => falha(e.message));
+const bot = (t, p) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => pede(p); $("#botoes").append(b); };
+let prontos = false;
+function mostra(id, texto, classe) { const e = $("#" + id); e.className = "sinal " + (classe || ""); $("b", e).textContent = texto; }
+aoMudarEstado.push((s, e) => {
+  if (!s) return falha(e); if (!s.conectado) return falha("Arduino desconectado: " + s.erro);
+  const x = s.sensores; if (!x) return; falha();
+  if (!prontos && s.musicas.length) { prontos = true; s.musicas.forEach(n => bot(n, { acao: "tocar", nome: n })); bot("Parar", { acao: "parar" }); bot("Simular turbo ligado", { acao: "turbo", valor: 1 }); bot("Simular turbo desligado", { acao: "turbo", valor: 0 }); }
+  mostra("s-turbo", x.turbo ? "Ligado" : "Desligado", x.turbo ? "sim" : ""); mostra("s-musica", x.musica || "Parada", x.musica ? "sim" : "");
+  const p = s.desempenho; mostra("s-desempenho", p ? p[0].toUpperCase() + p.slice(1) : "Não controlado", p === "máximo" ? "sim" : "");
+  if (x.speaker !== null) mostra("s-speaker", x.speaker ? (x.ponte ? "Volume máximo" : "Encontrado, preto no GND") : "Não encontrado", x.speaker ? "sim" : "");
+});
+</script></body></html>

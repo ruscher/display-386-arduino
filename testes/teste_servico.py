@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""Teste de ponta a ponta: serviço e comando 'upson' de verdade, com o Arduino virtual. Não mexe no serviço
+instalado (usa outra porta). Precisa da sessão gráfica e abre uma janela por alguns segundos."""
+import http.client
+import json
+import os
+import pty
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import arduino_virtual
+
+RAIZ, PORTA = Path(__file__).resolve().parent.parent, 8199
+os.environ.pop("NO_AT_BRIDGE", None)
+falhas = total = 0
+
+
+def confere(nome, cond, info=""):
+    global falhas, total
+    total += 1
+    falhas += not cond
+    print("ok   " if cond else "FALHA", nome, info if not cond else "", flush=True)
+
+
+def http_(metodo, caminho, corpo=None, **cab):
+    c = http.client.HTTPConnection("127.0.0.1", PORTA, timeout=8)
+    c.request(metodo, caminho, corpo, cab)
+    r = c.getresponse()
+    return r.status, r.read()
+
+
+def estado():
+    return json.loads(http_("GET", "/api/estado")[1])
+
+
+def api(**p):
+    st, r = http_("POST", "/api/acao", json.dumps(p), **{"X-Upson": "1"})
+    return st, json.loads(r)
+
+
+def observa(seg):
+    v, fim = [], time.time() + seg
+    while time.time() < fim:
+        e = estado()
+        x = (e["estado"], e["progresso"])
+        if not v or v[-1] != x:
+            v.append(x)
+        time.sleep(0.2)
+    return v
+
+
+def upsond_atividade():
+    return estado()["atividade"] == "musica"
+
+
+def espera(cond, seg=3):
+    fim = time.time() + seg
+    while time.time() < fim:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+# ---- cópia do projeto com outra configuração, para não tocar na sua
+tmp = tempfile.TemporaryDirectory()
+T = Path(tmp.name) / "projeto"
+T.mkdir()
+for d in ("servico", "tutorial", "images", "bin"):
+    shutil.copytree(RAIZ / d, T / d, ignore=shutil.ignore_patterns("__pycache__"))
+for a in ("musicas.txt", "LEIA-ME.md"):
+    shutil.copy(RAIZ / a, T / a)
+(T / "baixados").mkdir()
+HELLO = Path(os.environ["XDG_RUNTIME_DIR"]) / f"upson-hello-{PORTA}"      # o desta porta, não o do serviço instalado
+HELLO.unlink(missing_ok=True)
+calado = Path(tmp.name) / "calado"; calado.mkdir()      # o que acontece no computador durante o teste não interessa
+(calado / "journalctl").write_text("#!/bin/sh\nexec sleep 3000\n"); (calado / "journalctl").chmod(0o755)
+(calado / "perfil").write_text("balanced")             # perfil de energia de mentira: o do computador não muda
+(calado / "busctl").write_text(f'''#!/bin/sh
+case "$*" in
+  *get-property*ActiveProfile*) echo "s \\"$(cat "{calado}/perfil")\\"" ;;
+  *set-property*ActiveProfile*) for p; do :; done; printf %s "$p" > "{calado}/perfil" ;;
+  *) exec {shutil.which("busctl")} "$@" ;;
+esac
+'''); (calado / "busctl").chmod(0o755)
+perfil = lambda: (calado / "perfil").read_text()
+(calado / "gdbus").write_text(f'''#!/bin/sh
+case "$*" in *Notifications.Notify*) echo "$*" >> "{calado}/notas"; echo "(uint32 9,)" ;; *) exec {shutil.which("gdbus")} "$@" ;; esac
+'''); (calado / "gdbus").chmod(0o755)                # notificações de mentira: nada aparece na sua tela
+notas = lambda: (calado / "notas").read_text() if (calado / "notas").exists() else ""
+os.environ["PATH"] = f"{calado}:{os.environ['PATH']}"
+v = arduino_virtual.Virtual()
+v("fios 1")
+
+
+def configura(ocioso, dormir, alerta=0, musica=False, saude='ignorar_servicos = ["nmb"]\nautoteste = false\ndisco_alerta = 99', outros=""):
+    (T / "config.toml").write_text(f'porta = "{v.porta}"\nporta_http = {PORTA}\nocioso_minutos = {ocioso}\ndormir_minutos = {dormir}\n'
+                                   f"[temperatura]\nalerta = {alerta}\n[detectar]\nprogramas = false\nprocessador = false\njanela_nova = false\ntela_bloqueada = false\nmicrofone = false\nusb = false\nrede = false\nhora_cheia = false\n"
+                                   f"notificacoes = false\nmusica = {str(musica).lower()}\npastas_de_download = ['{T / 'baixados'}']\n{outros}\n[diagnostico]\n{saude}\n")
+
+
+def liga():
+    p = subprocess.Popen([sys.executable, T / "servico/upsond.py"], stdout=open(T / "log", "a"), stderr=subprocess.STDOUT)
+
+    def pronto():
+        try:
+            return estado()["conectado"]
+        except OSError:
+            return False
+    confere("serviço conecta ao Arduino", espera(pronto, 20), (T / "log").read_text())
+    return p
+
+
+def desliga(p):
+    p.terminate()
+    confere("serviço encerra limpo", p.wait(10) == 0)
+
+
+UPSON = str(T / "bin/upson")
+
+
+def u(*a):
+    return subprocess.run([UPSON, *a], capture_output=True, text=True)
+
+
+try:
+    configura(10000, 0)                    # nunca ocioso: mostra a temperatura
+    srv = liga()
+    confere("primeira vez: Hello", espera(lambda: estado()["estado"] == "hello", 3), estado())
+    confere("depois, carregando", espera(lambda: estado()["estado"] == "carregando", 6), estado())
+    confere("em uso, mostra a temperatura", espera(lambda: estado()["estado"] == "temperatura", 8), estado())
+    confere("a temperatura é plausível", 10 < estado()["temperatura"] < 110, estado()["temperatura"])
+
+    # segurança da página
+    confere("outro site é barrado (Host)", http_("GET", "/api/estado", Host="site-mau.com")[0] == 403)
+    confere("POST sem cabeçalho é barrado", http_("POST", "/api/acao", '{"acao":"auto"}')[0] == 403)
+    for p in ("/config.toml", "/tutorial/../config.toml", "/tutorial/%2e%2e/config.toml", "/tutorial/../servico/upsond.py", "/images/"):
+        confere("não entrega " + p, http_("GET", p)[0] in (403, 404))
+    for ruim in ("x", "[]", '{"acao":5}', '{"acao":"progresso"}', '{"acao":"progresso","valor":true}', '{"acao":"progresso","valor":5,"nome":[1]}',
+                 '{"acao":"cal_salvar","pinos":[1],"anodo":1,"resistores":0}', '{"acao":"cal_pino","pino":10}', '{"acao":"cal_prova"}',
+                 '{"acao":"estado","nome":["a"]}', "{}"):
+        st, r = http_("POST", "/api/acao", ruim, **{"X-Upson": "1"})
+        confere("recusa " + ruim, st == 400 or "progresso" in ruim and "[1]" in ruim and st == 200, (st, r))
+    api(acao="auto")
+    for p in ("index.html", "calibrar.html", "turbo.html", "simulador.html", "diagnostico.html", "animacoes.js", "comum.js", "montagem.js", "estilo.css"):
+        confere("página " + p, http_("GET", "/tutorial/" + p)[0] == 200)
+
+    # ponta de prova e calibração, como a página faz
+    confere("escolhe sem resistores", api(acao="cal_resistores", valor=0)[0] == 200)
+    v("erro 6 1"); v("erro 8 1"); r = api(acao="cal_fios", resistores=0)
+    confere("confere os fios", r[0] == 200 and r[1]["fios"]["6"] == r[1]["fios"]["8"] == "comum" and list(r[1]["fios"].values()).count("incerto") == 8 and r[1]["fios"]["14"] == "barrinha", r)
+    v("erro 6 0"); v("erro 8 0")
+    api(acao="cal_prova", valor=1); v("prova 3"); time.sleep(.2)
+    confere("ponta de prova", estado()["prova"] and estado()["prova"]["toca"] == "barrinha", estado()["prova"])
+    v("prova energia"); time.sleep(.2); confere("ponta no 3,3 V", estado()["prova"]["toca"] == "energia", estado()["prova"])
+    api(acao="cal_prova", valor=0); v("fios 1"); v("tensao 5")
+    st, r = api(acao="cal_pino", pino=5); confere("fio no 5V: explica o problema", st == 400 and "3.3V" in r["erro"], r)
+    v("tensao 3.3"); seg = {}
+    for pino in arduino_virtual.FIOS:
+        api(acao="cal_pino", pino=pino); time.sleep(.08); v("medir"); time.sleep(.08)
+        m = v("medir")["barrinhas_ma"]; seg[m.index(max(m))] = pino          # "olha" qual barrinha acendeu
+    confere("calibração acha os 15 fios", {p: b for b, p in seg.items()} == arduino_virtual.FIOS, seg)
+    st, r = api(acao="cal_salvar", anodo=1, resistores=0, pinos=[seg[i] for i in range(15)]); confere("grava", st == 200, r)
+    api(acao="cal_numero", valor=123); time.sleep(.6); v("medir"); time.sleep(.3); m = v("medir")["barrinhas_ma"]
+    import animacoes as an
+    confere("123 aparece certo", sum(1 << i for i, x in enumerate(m) if x > .05) == an.num(123)[0], m)
+    api(acao="cal_fim"); confere("volta a trabalhar", espera(lambda: estado()["estado"] == "temperatura" and estado()["config"]["calibrado"]))
+
+    # comando upson
+    u("progresso", "45"); confere("progresso manual", espera(lambda: estado()["progresso"] == 45))
+    u("turbo", "ligado"); time.sleep(.3); e = estado()["sensores"]; confere("turbo toca", e["turbo"] and e["musica"] == "starwars", e)
+    confere("turbo: desempenho máximo", espera(lambda: perfil() == "performance", 4), perfil()); confere("...e notifica na tela", espera(lambda: "desempenho máximo" in notas(), 4) and "Display UPSON 188" in notas(), notas()); confere("...e o status conta", espera(lambda: estado()["desempenho"] == "máximo", 6) and "máximo" in u("status").stdout, u("status"))
+    u("tocar", "walkoflife"); confere("tocar", espera(lambda: estado()["sensores"]["musica"] == "walkoflife", 1))
+    u("parar"); confere("parar", espera(lambda: estado()["sensores"]["musica"] is None, 1)); u("turbo", "desligado"); u("parar")
+    confere("turbo desligado: desempenho normal", espera(lambda: perfil() == "balanced", 4), perfil())
+    v("turbo 1"); confere("botão de verdade: máximo", espera(lambda: perfil() == "performance", 4), perfil()); v("turbo 0"); confere("...e normal", espera(lambda: perfil() == "balanced", 4), perfil()); u("parar")
+    confere("música inexistente", u("tocar", "xyz").returncode != 0)
+    u("temperatura"); confere("temperatura manual", espera(lambda: estado()["estado"] == "temperatura" and estado()["manual"]))
+    u("rindo"); confere("carinha manual", espera(lambda: estado()["estado"] == "rindo"))
+    confere("status", "°C" in u("status").stdout and "3.3V" in u("status").stdout, u("status"))
+    u("auto"); confere("volta ao automático", espera(lambda: not estado()["manual"]))
+    confere("repassa o código de saída", u("rodar", "sh", "-c", "exit 7").returncode == 7)
+    confere("erro aparece", espera(lambda: estado()["estado"] == "erro", 1))
+    confere("erro: código A2 com dois bipes", estado()["texto"] == "A2" and estado()["sensores"]["musica"] == "bipes", estado())
+    confere("comando inexistente", u("rodar", "naoexiste123").returncode == 127); u("silenciar")
+
+    # terminal de mentira: o percentual impresso pelo comando vai para o display
+    saida = []
+
+    def terminal(script):
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execv(UPSON, [UPSON, "rodar", "sh", "-c", script])
+        dados = b""
+        try:
+            while x := os.read(fd, 1000):
+                dados += x
+        except OSError:
+            pass
+        saida.append((os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), dados))
+    t = threading.Thread(target=terminal, args=("sleep 1; for i in 10 30 50 70; do echo $i%; sleep 1; done; exit 3",)); t.start()
+    vistos = []
+    while t.is_alive():
+        vistos += observa(0.4)
+    vistos += observa(1)
+    confere("falha não é comemorada", not any(e == "concluido" for e, _ in vistos + observa(3)), vistos)
+    confere("comando calado já anima", ("carregando", None) in vistos, vistos)
+    confere("percentual do terminal", ("carregando", 50) in vistos and ("erro", None) in vistos, vistos)
+    confere("terminal: saída e código", saida[0][0] == 3 and b"70%" in saida[0][1], saida)
+    u("parar"); time.sleep(6)
+    confere("sucesso: código", u("rodar", "sh", "-c", "sleep 1").returncode == 0)
+    confere("sucesso: Concluído com o Tema da Vitória", espera(lambda: estado()["estado"] == "concluido" and estado()["sensores"]["musica"] == "senna", 2), estado())
+    confere("sucesso: depois volta ao normal", espera(lambda: estado()["estado"] == "temperatura", 8), estado()); u("parar")
+    u("progresso", "60"); time.sleep(.5); u("progresso", "100"); confere("progresso 100 comemora", espera(lambda: estado()["estado"] == "concluido" and estado()["progresso"] == 100, 1.2), estado())
+    u("auto"); confere("...mesmo com 'upson auto' em seguida", espera(lambda: estado()["estado"] == "concluido" and estado()["progresso"] is None, 3), estado())
+    confere("...e sem recomeçar a música", estado()["sensores"]["musica"] is None)
+    time.sleep(20)
+
+    # download: cresce, termina com outro nome, e comemora; cancelado, não
+    def baixa(nome, fim):
+        parcial, vistos = T / "baixados" / (nome + ".part"), []
+        with open(parcial, "wb") as f:
+            for _ in range(5):
+                f.write(b"x" * 1000); f.flush(); vistos += observa(1)
+        fim(parcial)
+        return vistos + observa(5)
+    vistos = baixa("a", lambda p: p.unlink()); confere("download aparece", ("baixando", None) in vistos, vistos)
+    confere("download cancelado não é comemorado", not any(e == "concluido" for e, _ in vistos), vistos)
+    vistos = baixa("b", lambda p: p.rename(p.with_suffix(""))); confere("download terminado é comemorado", ("concluido", None) in vistos, vistos)
+    confere("download terminado toca a vitória", estado()["sensores"]["musica"] == "senna", estado()["sensores"])
+    u("parar"); time.sleep(20)
+
+    # com a tela bloqueada, as janelas não aparecem: não dá para conferir
+    bloqueada = subprocess.run(["pgrep", "-x", "swaylock|hyprlock|i3lock"], capture_output=True).returncode == 0
+    if bloqueada:
+        print("pulei  as janelas de verdade: a tela está bloqueada")
+    else:
+        # janela de erro
+        z = subprocess.Popen(["zenity", "--error", "--text=Falha de teste"], stderr=open(T / "zenity.log", "w"))
+        confere("janela de erro", espera(lambda: estado()["estado"] == "erro", 20), (z.poll(), (T / "zenity.log").read_text(), (T / "log").read_text()[-600:])); z.kill(); z.wait(); time.sleep(4)
+
+        # barra de progresso em uma janela de verdade
+        y = subprocess.Popen(["yad", "--progress", "--title=Instalando teste"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        vistos = []
+        for n in range(5, 100, 10):
+            y.stdin.write(f"{n}\n"); y.stdin.flush(); vistos += observa(1)
+        y.kill(); y.wait(); vistos += observa(6)
+        confere("barra em janela real vira percentual", any(e == "instalando" and p and p >= 60 for e, p in vistos), vistos)
+        confere("comemora no fim", any(e == "concluido" for e, _ in vistos), vistos)
+    desliga(srv)
+    srv = liga(); time.sleep(1); confere("reiniciar o serviço não repete o Hello", estado()["estado"] not in ("hello", "carregando"), estado()); desliga(srv)
+
+    # música de verdade, bem baixinha, e as barras acompanhando
+    import array, math, wave
+    with wave.open(str(T / "som.wav"), "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(16000)
+        w.writeframes(array.array("h", [x for i in range(16000 * 9) for x in (int(40 * math.exp(-(i % 8000) / 2500) * math.sin(i * .2)),) * 2]).tobytes())
+    configura(10000, 0, musica=True); srv = liga(); toca = subprocess.Popen(["paplay", T / "som.wav"])
+    ok_ = espera(lambda: estado()["estado"] in ("musica", "temperatura") and upsond_atividade(), 8)
+    confere("música tocando", ok_, estado()); toca.wait(); outro_som = subprocess.run(["pactl", "list", "sink-inputs", "short"], capture_output=True, text=True).stdout.strip()
+    confere("música acabou" + (" (não conferido: outro programa está tocando)" if outro_som else ""), outro_som or espera(lambda: estado()["estado"] != "musica", 8), estado()); desliga(srv)
+
+    # diagnóstico: ensaio de um código, texto livre, silenciar, e um serviço que falha de verdade (systemctl de mentira)
+    caminho = os.environ["PATH"]; falso = T / "doente"; falso.mkdir()
+    def falhos(*nomes):
+        linhas = "\n".join(f"{n}.service loaded failed failed X" for n in nomes)
+        (falso / "lista").write_text(linhas + "\n" if nomes else "")
+    (falso / "systemctl").write_text(f'#!/bin/sh\ncase "$*" in *--user*) ;; *--failed*) cat "{falso}/lista" ;; *show*) echo exit-code ;; *) echo running ;; esac\n'); (falso / "systemctl").chmod(0o755)
+    falhos(); os.environ["PATH"] = f"{falso}:{caminho}"; configura(10000, 0, saude="disco_alerta = 99"); srv = liga()
+    v("reiniciar"); confere("a placa reinicia sozinha: o serviço percebe e repõe a imagem", espera(lambda: estado()["placa"] and estado()["placa"]["reinicios"] == 1, 12), estado()["placa"])
+    confere("...e diz que houve um problema (A9)", espera(lambda: estado()["texto"] == "A9", 8), (estado()["estado"], estado()["diagnosticos"])); u("silenciar")
+    confere("silenciar tira o problema da tela", espera(lambda: estado()["estado"] == "temperatura", 2), estado())
+    u("testar", "F2"); confere("ensaio: código e bipes", espera(lambda: estado()["texto"] == "F2" and estado()["sensores"]["musica"] == "bipes", 2), estado())
+    confere("ensaio: depois, o nome passa", espera(lambda: estado()["texto"] == "disco com defeito", 4), estado())
+    u("progresso", "40"); time.sleep(.5); confere("um problema fica na frente do progresso", estado()["estado"] == "alerta", estado())
+    confere("...que aparece em seguida", espera(lambda: estado()["progresso"] == 40, 9), estado()); u("auto")
+    confere("código desconhecido", u("testar", "Z9").returncode != 0)
+    u("texto", "Olá, mundo"); confere("texto livre", espera(lambda: estado()["texto"] == "Olá, mundo", 2), estado()); u("auto")
+    confere("texto sem letras é recusado", u("texto", "...").returncode != 0 and u("texto").returncode != 0)
+    v("travar"); confere("travou no meio do uso: volta sozinho e conta onde foi", espera(lambda: any("travou em" in h["detalhe"] for h in estado()["historico"]), 15) and estado()["placa"]["travadas"] == 1, (estado()["placa"], estado()["historico"])); u("silenciar")
+    falhos("impressora"); r = u("diagnostico"); confere("upson diagnostico lista e explica", r.returncode == 1 and "A4" in r.stdout and "impressora" in r.stdout and "O impressora terminou com erro" in r.stdout and "systemctl status impressora" in r.stdout, r)
+    confere("...e o display mostra A4 com o nome do serviço", espera(lambda: estado()["texto"] == "A4", 25) and espera(lambda: estado()["texto"] == "servico falhou impressora", 5), estado())
+    confere("status avisa do problema", "A4" in u("status").stdout)
+    falhos(); r = u("diagnostico"); confere("consertado: sai da lista e vai para o histórico", "A4" not in r.stdout.split("Já passou")[0] and "A4" in r.stdout, r.stdout)
+    u("volume", "30"); v("reiniciar"); espera(lambda: estado()["placa"]["reinicios"] == 3, 12); confere("sem erros com a placa reiniciando", estado()["conectado"])
+    desliga(srv); HELLO.unlink(missing_ok=True); srv = liga()
+    confere("ao ligar, sem problemas: TUDO OK", espera(lambda: estado()["texto"] == "tudo ok", 35), estado()); desliga(srv); os.environ["PATH"] = caminho
+
+    # desligando o computador (um systemctl de mentira diz que sim): passa Bye, apaga, e continua apagado
+    falso = T / "falso"; falso.mkdir(); (falso / "systemctl").write_text("#!/bin/sh\necho stopping\n"); (falso / "systemctl").chmod(0o755)
+    caminho = os.environ["PATH"]; os.environ["PATH"] = f"{falso}:{caminho}"; configura(10000, 0); srv = liga(); time.sleep(1)
+    desliga(srv); os.environ["PATH"] = caminho
+    def luz(seg): v("medir"); time.sleep(seg); return max(v("medir")["barrinhas_ma"])
+    confere("ao desligar, passa Bye", luz(3) > 0.5); time.sleep(2.5); confere("...e apaga", luz(1) < 0.01); time.sleep(15); confere("...e continua apagado", luz(1) < 0.01)
+
+    # ocioso, sono e calor
+    configura(0, 0); srv = liga(); confere("ocioso: show de animações", espera(lambda: estado()["estado"] == "ocioso"), estado()); desliga(srv)
+    configura(0, 0, alerta=5); srv = liga(); confere("processador quente: alerta", espera(lambda: estado()["estado"] == "quente", 12), estado())
+    confere("processador quente: o aviso passa no display", estado()["texto"] == "warning temperatura alta", estado())
+    confere("processador quente: toca Thriller", espera(lambda: estado()["sensores"]["musica"] == "thriller", 3), estado()["sensores"])
+    confere("...depois a temperatura pisca com fogo", espera(lambda: estado()["estado"] == "quente" and not estado()["texto"], 10), estado())
+    u("parar"); time.sleep(3); confere("Thriller não repete enquanto está quente", estado()["sensores"]["musica"] is None, estado()["sensores"]); desliga(srv)
+    sys.path.insert(0, str(RAIZ / "servico")); import upsond
+    class Falso:
+        conectado, pedidos = True, []
+        conexoes = 1
+        def conectar(self): return True
+        aberturas, reinicios = 1, 0
+        def comando(self, c, repetir=True): self.pedidos.append(c); return "OK"
+        def animar(self, nome): return self.comando("A " + nome)
+    cfg = upsond.ler_config(T / "nao-existe"); c = upsond.Cerebro(cfg, Falso()); c.temp, t = 80, c.termometro
+    def passo(quente): t.quente = quente; c._toca_quente(); return len(Falso.pedidos)
+    c.eventos.setdefault("cpu_quente", "thriller"); n = [passo(True), passo(True), passo(False), passo(True), passo(True)]; confere("esfriou e esquentou logo: não repete", n == [1] * 5, n)
+    passo(False); c.quente_de_novo = 0; confere("passados os 10 minutos, toca de novo", passo(True) == 2, Falso.pedidos)
+    c.avisou_quente, c.quente_de_novo, Falso.conectado = False, 0, False; confere("sem Arduino, não conta como tocado", passo(True) == 2 and not c.avisou_quente)
+    # quem aparece: tarefas na frente, e cada atividade com a sua animação
+    Falso.conectado, t.quente, c.fila = True, False, []
+    for atividade, dorme, esp in (("jogando", 0, "jogando"), ("musica", 99999, "musica"), ("trancado", 60, "trancado"), ("trancado", 99999, "dormindo"), (None, 0, "temperatura"), (None, 300, "ocioso")):
+        c.atividade = atividade; c.fila = []; c.dormindo = False
+        vistos = set()
+        for s_ in range(0, 45, 5): upsond.time = type("T", (), {"monotonic": staticmethod(lambda s_=s_: 1e6 + s_), "time": time.time}); vistos.add(c._decide(dorme).estado)
+        confere(f"{atividade}, parado {dorme} s: {esp}", esp in vistos and vistos <= {esp, "temperatura"}, vistos)
+    upsond.time = time; c.atividade, c.auto = "jogando", ("trabalhando", None); confere("jogo na frente do processador ocupado", c._decide(0).estado in ("jogando", "temperatura"))
+    c.auto = ("baixando", None); confere("download na frente do jogo", c._decide(0).estado == "baixando")
+    Falso.pedidos.clear(); c.enviado = None; c._envia(c._decide(0)); confere("download usa a barra que vai e volta", Falso.pedidos[-1] == "A pingue", Falso.pedidos)
+    # desligar: Bye, e mais nada depois
+    Falso.pedidos.clear(); c.despedir(); c._envia(upsond.Tela("ocioso")); c.despedir(); confere("ao desligar, só o Bye", Falso.pedidos == [f"F {an.NOMES.index('bye')}"], Falso.pedidos)
+    c.acordar(); confere("ao voltar da suspensão, Hello", c.fila[0][0].estado == "hello"); c.enviado = None; c._envia(c._da_fila()); confere("...e volta a falar", Falso.pedidos[-1] == "A hello", Falso.pedidos)
+    confere("alerta padrão em 80 °C", cfg["temperatura"]["alerta"] == 80)
+    confere("nenhum erro no registro", "Traceback" not in (T / "log").read_text() and "Erro inesperado" not in (T / "log").read_text(), (T / "log").read_text())
+finally:
+    if "srv" in globals() and srv.poll() is None:
+        srv.kill()
+    v.fechar()
+    if "upsond" in globals():
+        upsond.sinais.encerrar()
+    HELLO.unlink(missing_ok=True)
+    tmp.cleanup()
+print(f"{total - falhas}/{total} testes passaram")
+sys.exit(bool(falhas))

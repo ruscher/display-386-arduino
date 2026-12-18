@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Controla o display UPSON 188.
+
+Uso:
+  upson status                  o que está aparecendo e se o Arduino está ligado
+  upson progresso 45            mostra 45 (some após 2 min sem atualizar)
+  upson temperatura             mostra a temperatura do processador
+  upson numero 166              mostra um número de 0 a 199
+  upson apagar                  apaga o display
+  upson auto                    volta ao modo automático
+  upson brilho 30               1 a 63 (até reiniciar; definitivo no config.toml)
+  upson rodar COMANDO ...       anima enquanto o comando roda; no fim, "Concluído" com o Tema da Vitória, ou "Erro"
+  upson concluir                comemora agora: "Concluído" e o Tema da Vitória (bom para o fim dos seus scripts)
+  upson falhou                  mostra "Erro" e toca os dois bipes
+  upson diagnostico             confere o computador agora: lista os problemas, o que fazer, e mostra no display
+  upson codigos                 a tabela dos códigos e bipes
+  upson testar A4               ensaia um código (ou "calor": o aviso de temperatura alta; ou "todos")
+  upson silenciar               para os bipes e não repete os problemas de agora
+  upson texto "OLA MUNDO"       passa um texto qualquer
+  upson tocar NOME              toca uma música do musicas.txt (sem NOME, lista)
+  upson volume 90               0 a 100 (até desligar; definitivo no musicas.txt)
+  upson parar                   para a música
+  upson turbo ligado|desligado  faz o mesmo que apertar o botão turbo: música, número e desempenho máximo ou normal
+  upson lista                   nomes das animações
+  upson demo                    mostra todas as animações, uma a uma
+  upson painel                  abre o tutorial, o simulador e a calibração
+  upson NOME                    fica nessa animação (hello, bye, pingue, jogando, filme, carinha, roleta, ocioso...)
+
+Em scripts:  for i in $(seq 0 100); do upson progresso $i; sleep 0.1; done   # no 100, comemora sozinho
+"""
+import json
+import os
+import queue
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import tomllib
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+try:
+    PORTA = tomllib.loads((RAIZ / "config.toml").read_text()).get("porta_http", 8188)
+except (OSError, tomllib.TOMLDecodeError):
+    PORTA = 8188
+URL = f"http://127.0.0.1:{PORTA}"
+abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open   # nunca passa por proxy
+
+
+class SemServico(Exception):
+    pass
+
+
+def api(pedido=None):
+    req = urllib.request.Request(URL + ("/api/acao" if pedido else "/api/estado"), headers={"X-Upson": "1"},
+                                 data=json.dumps(pedido).encode() if pedido else None)
+    try:
+        with abrir(req, timeout=20) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.load(e).get("erro", str(e))
+        except ValueError:
+            msg = str(e)
+        sys.exit("upson: " + msg)
+    except OSError as e:
+        raise SemServico from e
+
+
+def tenta(pedido):
+    """Para 'rodar': o comando do usuário nunca pode falhar por causa do display."""
+    try:
+        api(pedido)
+    except (SemServico, SystemExit):
+        pass
+
+
+def em_terminal(cmd, ao_ler):
+    """Roda o comando em um terminal próprio, repassando tudo, e entrega a 'ao_ler' uma cópia do que ele escreve."""
+    import fcntl
+    import pty
+    import select
+    import termios
+    import tty
+
+    def copia_tamanho(de, para):
+        fcntl.ioctl(para, termios.TIOCSWINSZ, fcntl.ioctl(de, termios.TIOCGWINSZ, b"\0" * 8))
+    meu = os.dup(0)
+    pid, fd = pty.fork()
+    if pid == 0:
+        try:
+            copia_tamanho(meu, 0)
+            os.close(meu)
+            os.execvp(cmd[0], cmd)
+        finally:
+            os._exit(126)
+    os.close(meu)
+    signal.signal(signal.SIGWINCH, lambda *_: copia_tamanho(0, fd))     # a janela do terminal mudou de tamanho
+    antes, olhar = termios.tcgetattr(0), [fd, 0]
+    tty.setraw(0)
+    try:
+        while True:
+            prontos = select.select(olhar, [], [])[0]
+            if fd in prontos:
+                try:
+                    dados = os.read(fd, 4096)
+                except OSError:                # o programa terminou
+                    break
+                if not dados:
+                    break
+                sys.stdout.buffer.write(dados)
+                sys.stdout.buffer.flush()
+                ao_ler(dados)
+            if 0 in prontos:
+                dados = os.read(0, 4096)
+                if dados:
+                    os.write(fd, dados)
+                else:
+                    olhar.remove(0)
+    finally:
+        termios.tcsetattr(0, termios.TCSAFLUSH, antes)
+        os.close(fd)                           # se saímos por um erro, o programa recebe SIGHUP
+    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+
+
+def rodar(cmd):
+    if not cmd:
+        sys.exit("upson: diga o comando, ex.: upson rodar make")
+    if not shutil.which(cmd[0]):
+        print(f"upson: comando não encontrado: {cmd[0]}", file=sys.stderr)
+        return 127
+    texto = " ".join(cmd)
+    nome = ("instalando" if re.search(r"\b(pacman|yay|paru|pamac|pip3?|npm|flatpak|install|makepkg)\b", texto) else
+            "copiando" if re.search(r"^(cp|mv|rsync|dd|tar)\b", texto) else
+            "baixando" if re.search(r"^(wget|curl|aria2c)\b", texto) else "carregando")
+    pid, ultimo = os.getpid(), [None, 0.0]
+    avisos = queue.SimpleQueue()
+
+    def carteiro():
+        """Em outra thread: um display lento não pode segurar o comando."""
+        while (p := avisos.get()) is not None:
+            while not avisos.empty():          # só o aviso mais recente interessa
+                if (novo := avisos.get()) is None:
+                    return
+                p = novo
+            tenta(p)
+
+    def ao_ler(dados):
+        p = re.findall(rb"(?<![\d.])(\d{1,3})(?:\.\d+)?\s?%", dados)
+        v = int(p[-1]) if p else 101
+        if v <= 100 and v != ultimo[0] and time.monotonic() - ultimo[1] > 0.25:
+            ultimo[:] = [v, time.monotonic()]
+            if not thread.ident:               # só agora: criar threads antes do fork é arriscado
+                thread.start()
+            avisos.put({"acao": "progresso", "valor": v, "nome": nome, "pid": pid})
+
+    tenta({"acao": "tarefa", "nome": nome, "pid": pid})
+    thread = threading.Thread(target=carteiro, daemon=True)
+    try:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            sys.stdout.flush()
+            codigo = em_terminal(cmd, ao_ler)
+        else:
+            codigo = subprocess.run(cmd).returncode
+    except OSError as e:
+        tenta({"acao": "auto"})
+        print(f"upson: não consegui rodar {cmd[0]}: {e.strerror}", file=sys.stderr)
+        return 126
+    except KeyboardInterrupt:
+        codigo = 130
+    if thread.is_alive():
+        avisos.put(None)
+        thread.join(2)
+    tenta({"acao": "auto"} if codigo == 130 else {"acao": "falhou" if codigo else "concluir"})     # 130: Ctrl+C
+    return codigo if codigo >= 0 else 128 - codigo
+
+
+def bipes_por_extenso(codigo):
+    n = int(codigo[1])
+    return ("1 longo + " if codigo[0] == "F" else "") + f"{n} curto{'s' * (n > 1)}"
+
+
+def codigos():
+    sys.path.insert(0, str(RAIZ / "servico"))
+    from diagnostico import CODIGOS
+    return CODIGOS.values()
+
+
+def mostra_diagnostico():
+    achados = api({"acao": "diagnosticar"})["diagnosticos"]
+    e = api()
+    for x in achados:
+        print(f"{x['codigo']}  {x['titulo']}" + (f": {x['detalhe']}" if x["detalhe"] else ""))
+        print(f"    Bipes: {bipes_por_extenso(x['codigo'])}" + ("  (silenciado)" if x["calado"] else ""))
+        print(f"    Faça:  {x['fazer']}")
+    if not achados:
+        print("Tudo certo: nenhum problema encontrado.")
+    if e.get("temperatura") is not None:
+        print(f"\nProcessador: {e['temperatura']} °C")
+    b = e.get("placa")
+    if e["conectado"] and b:
+        porque = {"energia": "foi ligado na energia", "reset": "foi reiniciado", "travou": "travou e o vigia o reiniciou"}[b["causa"]]
+        print(f"Arduino:     USB em {b['usb'] / 1000:.1f} V; {porque}; travou {b['travadas']}x; {b['perdidas']} comando(s) repetido(s)")
+    elif not e["conectado"]:
+        print("Arduino:     desconectado -", e["erro"])
+    passados = [x for x in e["historico"] if x["nome"] not in {a["nome"] for a in achados}]
+    if passados:
+        print("\nJá passou:")
+        for x in passados[:10]:
+            print(f"  {time.strftime('%d/%m %H:%M', time.localtime(x['quando']))}  {x['codigo']}  {x['titulo']}" + (f": {x['detalhe']}" if x["detalhe"] else ""))
+    return len(achados) > 0
+
+
+def principal(args):
+    if not args or args[0] in ("-h", "--help", "ajuda"):
+        print(__doc__)
+        return 0
+    c, resto = args[0], args[1:]
+    if c == "rodar":
+        return rodar(resto[1:] if resto[:1] == ["--"] else resto)
+    if c == "painel":
+        return subprocess.run(["xdg-open", f"http://localhost:{PORTA}"]).returncode
+    if c in ("progresso", "numero", "brilho", "volume"):
+        try:
+            api({"acao": c, "valor": int(resto[0])})
+        except (IndexError, ValueError):
+            sys.exit(f"upson: use 'upson {c} NÚMERO'")
+    elif c == "tocar":
+        if resto:
+            api({"acao": "tocar", "nome": resto[0]})
+        else:
+            print("\n".join(api()["musicas"]))
+    elif c in ("parar", "concluir", "falhou"):
+        api({"acao": c})
+    elif c == "diagnostico":
+        return mostra_diagnostico()
+    elif c == "codigos":
+        print("--  Tudo certo\n    1 bipe curto, ao ligar")
+        for x in codigos():
+            print(f"{x.codigo}  {x.nome}\n    {bipes_por_extenso(x.codigo)}")
+    elif c == "testar":
+        if not resto:
+            sys.exit("upson: diga o código, ex.: upson testar A4 (veja: upson codigos)")
+        if resto[0] == "calor":
+            api({"acao": "testar_calor"})
+        elif resto[0] == "todos":
+            for x in codigos():
+                print(x.codigo, x.nome, flush=True)
+                api({"acao": "testar", "nome": x.codigo})
+                time.sleep(1)
+                while api()["estado"] in ("alerta", "erro"):
+                    time.sleep(0.5)
+        else:
+            api({"acao": "testar", "nome": resto[0]})
+    elif c == "silenciar":
+        n = api({"acao": "silenciar"})["calados"]
+        print(f"{n} problema(s) silenciado(s) até passar." if n else "Nenhum problema para silenciar.")
+    elif c == "texto":
+        api({"acao": "texto", "valor": " ".join(resto)})
+    elif c == "turbo":
+        if resto[:1] not in (["ligado"], ["desligado"]):
+            sys.exit("upson: use 'upson turbo ligado' ou 'upson turbo desligado'")
+        api({"acao": "turbo", "valor": int(resto[0] == "ligado")})
+    elif c == "apagar":
+        api({"acao": "numero", "valor": -1})
+    elif c == "auto":
+        api({"acao": "auto"})
+    elif c in ("status", "lista", "demo"):
+        e = api()
+        if c == "lista":
+            print("\n".join(e["animacoes"]))
+        elif c == "demo":
+            try:
+                for n in e["animacoes"]:
+                    print(n)
+                    api({"acao": "estado", "nome": n})
+                    time.sleep(5)
+            except KeyboardInterrupt:
+                pass
+            api({"acao": "auto"})
+        else:
+            print("Arduino:    ", f"conectado em {e['porta']}" if e["conectado"] else "desconectado - " + e["erro"])
+            if e["config"]:
+                print("Calibração: ", "feita" if e["config"]["calibrado"] else "pendente (upson painel)")
+                print("Montagem:   ", "com resistores, display no 5V" if e["config"]["resistores"] else "sem resistores, display no 3.3V")
+            if e["sensores"] and e["sensores"]["em5v"]:
+                print("ATENÇÃO:     o display está no 5V sem resistores. Passe o fio vermelho para o 3.3V.")
+            if e.get("temperatura") is not None:
+                print("Processador: ", f"{e['temperatura']} °C")
+            extra = next((x for x in (e["progresso"], e.get("numero"), e.get("texto")) if x is not None), None)
+            print("Mostrando:  ", e["estado"], "" if extra is None else extra)
+            if e["sensores"]:
+                s = e["sensores"]
+                print("Turbo:      ", "ligado" if s["turbo"] else "desligado", f"(tocando {s['musica']})" if s["musica"] else "")
+            if e.get("desempenho"):
+                print("Desempenho: ", e["desempenho"])
+            if e["diagnosticos"]:
+                print("PROBLEMAS:  ", ", ".join(f"{x['codigo']} {x['titulo']}" for x in e["diagnosticos"]), "(upson diagnostico)")
+            print("Modo:       ", "calibração" if e["calibrando"] else "manual" if e["manual"] else "automático")
+    else:
+        api({"acao": "estado", "nome": c})
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(principal(sys.argv[1:]))
+    except SemServico:
+        sys.exit("upson: o serviço não está rodando. Inicie com: systemctl --user start upson")

@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico: bipes e códigos do display UPSON 188</title><link rel="stylesheet" href="estilo.css"></head><body data-ritmo="2000">
+<nav class="topo"><div><a href="index.html">Montagem</a><a href="calibrar.html">Calibração</a><a href="turbo.html">Turbo e música</a><a href="diagnostico.html" aria-current="page">Diagnóstico</a><a href="simulador.html">Simulador</a><span id="estado"></span></div></nav>
+<header class="topo"><h1>Diagnóstico por bipes</h1><p>O display avisa quando algo vai mal no computador: mostra um código, toca o mesmo número de bipes e passa o nome do problema.</p></header>
+<main>
+<section><h2>Como ler um aviso</h2><div class="dupla"><div><div class="visor" id="visor"></div><p id="agora" aria-live="polite" style="margin-top:10px"></p></div><div>
+<div class="rolagem"><table><thead><tr><th>Você ouve</th><th>O display mostra</th><th>Quer dizer</th></tr></thead><tbody>
+<tr><td>1 bipe curto, ao ligar</td><td>TUDO OK</td><td>Nenhum problema encontrado</td></tr>
+<tr><td>2 a 9 bipes curtos</td><td><b>A</b> e o número de bipes</td><td>Alerta: vale olhar quando puder</td></tr>
+<tr><td>1 bipe <b>longo</b> e depois curtos</td><td><b>F</b> e o número de bipes curtos</td><td>Falha grave: olhe agora</td></tr>
+<tr><td>Música Thriller</td><td>WARNING TEMPERATURA ALTA</td><td>O processador passou de 80&nbsp;°C</td></tr></tbody></table></div>
+<p>Exemplo: um bipe longo e dois curtos é o <b>F2</b>, disco com defeito. Não precisa contar: o código fica no display enquanto os bipes tocam.</p>
+<div class="linha"><button id="exemplo" class="forte">Ver e ouvir o exemplo</button></div></div></div></section>
+
+<section id="agora-aqui"><h2>Este computador, agora</h2><p class="aviso" id="erro" hidden></p>
+<div class="sinais"><div class="sinal" id="s-geral">Problemas<b>…</b></div><div class="sinal" id="s-temp">Processador<b>…</b></div><div class="sinal" id="s-placa">Arduino<b>…</b></div></div>
+<div id="lista"></div>
+<div class="linha"><button id="conferir" class="forte">Conferir tudo agora</button><button id="silenciar">Silenciar os de agora</button></div>
+<p>“Silenciar” para os bipes e não repete os problemas da lista até que eles passem e voltem.</p>
+<div id="passado" hidden><h3>O que já aconteceu desde que o serviço ligou</h3><div class="rolagem"><table><thead><tr><th>Quando</th><th>Código</th><th>O que foi</th></tr></thead><tbody id="historico"></tbody></table></div></div></section>
+
+<section id="codigos"><h2>Todos os códigos</h2>
+<div class="linha"><label><input type="checkbox" id="junto"> Mostrar e tocar também no display de verdade</label></div>
+<h3>Falhas graves: um bipe longo e curtos</h3><div class="rolagem"><table><thead><tr><th>Código</th><th>Problema</th><th>O que fazer</th><th></th></tr></thead><tbody id="graves"></tbody></table></div>
+<h3>Alertas: só bipes curtos</h3><div class="rolagem"><table><thead><tr><th>Código</th><th>Problema</th><th>O que fazer</th><th></th></tr></thead><tbody id="alertas"></tbody></table></div>
+<p>O display só avisa; ele não conserta nem apaga nada. Enquanto o problema continuar, o alerta se repete a cada 30 minutos e a falha grave a cada 10.</p></section>
+
+<section id="calor"><h2>Temperatura</h2>
+<div class="rolagem"><table><thead><tr><th>Processador</th><th>O que acontece</th></tr></thead><tbody>
+<tr><td>Abaixo de 80&nbsp;°C</td><td>O display mostra a temperatura normalmente</td></tr>
+<tr><td>80&nbsp;°C ou mais</td><td>Passa “WARNING TEMPERATURA ALTA” e toca Thriller. Depois a temperatura pisca com fogo, e o aviso passa de novo a cada 40 segundos. A música só se repete se esquentar de novo, e no mínimo 10 minutos depois</td></tr>
+<tr><td>90&nbsp;°C ou mais, ou o processador ficou lento para se proteger</td><td>Falha grave <b>F1</b></td></tr></tbody></table></div>
+<p>Os limites ficam no <code>config.toml</code>: <code>alerta</code> em <code>[temperatura]</code> e <code>critica</code> em <code>[diagnostico]</code>. A medida precisa se confirmar em três leituras seguidas, cerca de 6 segundos, para um pico rápido não disparar nada.</p>
+<div class="linha"><button id="calor-ver">Ver o aviso de temperatura</button></div></section>
+
+<section id="travamentos"><h2>Se o Arduino travar</h2>
+<p>Até a versão 3.0, se uma única mensagem se perdesse na USB, o serviço dava a placa como morta e a reiniciava: o display apagava por alguns segundos e começava do zero. E, se a placa travasse de verdade, nada a trazia de volta. Agora há quatro proteções:</p>
+<ol><li><b>Mensagem perdida:</b> o serviço confirma que a placa está viva e repete a mensagem. Você não percebe nada.</li>
+<li><b>Vigia no Arduino:</b> se o programa parar por 1 segundo, o próprio chip anota onde estava, reinicia e volta à imagem certa em cerca de 2 segundos.</li>
+<li><b>Vigia no computador:</b> se o serviço congelar, o sistema o reinicia em 2 minutos. Enquanto isso, o Arduino segue sozinho com o show de animações.</li>
+<li><b>Energia:</b> o Arduino mede a própria tensão da USB e avisa se ela cair mais de meio volt.</li></ol>
+<p>Quando a 2ª ou a 4ª acontece, aparece o código <b>A9</b>. O motivo fica anotado:</p>
+<pre>upson diagnostico                          # a linha "Arduino" conta tudo
+journalctl --user -u upson --since today   # todas as mensagens de hoje</pre>
+<div class="rolagem"><table><thead><tr><th>O que está anotado</th><th>Causa provável</th></tr></thead><tbody>
+<tr><td>“reiniciou no meio do uso”</td><td>Mau contato no cabo USB, ou um fio encostando no RESET ou no GND</td></tr>
+<tr><td>“a energia da USB caiu”</td><td>Porta fraca ou hub sem fonte: use uma porta da parte de trás do gabinete</td></tr>
+<tr><td>“travou em: música”</td><td>Ruído do speaker: confira se ele está só em D9 e D10 e afaste os fios dele dos outros</td></tr>
+<tr><td>“travou em: relógio interno”</td><td>Não deveria mais acontecer: era o defeito que deixava o Arduino mudo durante as músicas, corrigido na versão 4.2. Se aparecer, grave o programa de novo com <code>./gravar-arduino.sh</code></td></tr>
+<tr><td>Muitos comandos repetidos</td><td>Cabo USB ruim ou comprido demais</td></tr></tbody></table></div></section>
+
+<section id="nmb"><h2>A4 com “nmb”: o caso mais comum</h2>
+<p>O <code>nmb</code> é a parte do Samba que anuncia o nome do computador para os Windows da rede. Ele espera a rede antes de dizer que está pronto. Se a internet vem do celular pela USB, ainda não há rede quando o computador liga: depois de 90 segundos o sistema desiste, derruba o <code>nmb</code> e só então termina de ligar.</p>
+<pre>./corrigir-samba.sh              # conserta, e a partida fica 1min30 mais curta
+./corrigir-samba.sh --desfazer   # volta ao que era</pre>
+<p>O <code>nmb</code> passa a esperar a rede sem segurar a partida, e começa a funcionar sozinho quando ela chega. Se você não compartilha arquivos com Windows, também pode só ignorá-lo, no <code>config.toml</code>.</p></section>
+
+<section id="comandos"><h2>Comandos e ajustes</h2>
+<pre>upson diagnostico         # confere agora, explica cada problema e o que fazer
+upson codigos             # esta tabela, no terminal
+upson testar F2           # ensaia um código; também: calor, todos
+upson silenciar           # para os bipes dos problemas de agora
+upson volume 40           # bipes e músicas mais baixos, até reiniciar
+upson texto "ola mundo"   # passa qualquer texto: bom para os seus scripts</pre>
+<p>Na seção <code>[diagnostico]</code> do <code>config.toml</code>:</p>
+<div class="rolagem"><table><thead><tr><th>Ajuste</th><th>Para quê</th></tr></thead><tbody>
+<tr><td><code>bipes = false</code></td><td>Só mostra, sem som</td></tr>
+<tr><td><code>repetir_minutos = 30</code></td><td>De quanto em quanto tempo avisar de novo; 0 avisa uma vez só</td></tr>
+<tr><td><code>disco_alerta = 90</code></td><td>A partir de quantos % de uso avisar que o disco está enchendo</td></tr>
+<tr><td><code>ignorar_servicos = ["nmb"]</code></td><td>Serviços que falham e você não usa</td></tr>
+<tr><td><code>autoteste = false</code></td><td>Sem “TUDO OK” ao ligar</td></tr>
+<tr><td><code>ligado = false</code></td><td>Desliga todo o diagnóstico; o aviso de temperatura alta continua</td></tr></tbody></table></div>
+<p>Depois de mudar: <code>systemctl --user restart upson</code>. Com o microfone em uso, nada toca; em um filme em tela cheia, só as falhas graves.</p></section>
+</main><script src="animacoes.js"></script><script src="comum.js"></script><script>
+"use strict";
+const motor = new Motor(criaDisplay($("#visor"))), D = UPSON.diagnosticos, junto = $("#junto");
+const diz = t => $("#agora").textContent = t, falha = t => { $("#erro").hidden = !t; $("#erro").textContent = t || ""; };
+const manda = p => api(p).then(r => (falha(), r), e => falha(e.message));
+const extenso = ([l, c]) => (l ? "1 longo e " : "") + `${c} curto${c > 1 ? "s" : ""}`;
+const cria = (tag, texto, pai) => { const e = document.createElement(tag); if (texto !== undefined) e.textContent = texto; if (pai) pai.append(e); return e; };
+/* Os mesmos tempos e tons do Arduino (upson188.ino, comecaNota). */
+let audio, vez = 0;
+function bipa([longos, curtos]) {
+  audio = audio || new AudioContext(); audio.resume(); let t = audio.currentTime + .05;
+  const som = (hz, dura, pausa) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = "square"; o.frequency.value = hz; g.gain.value = .05; o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dura * 7 / 8); t += dura + pausa; };
+  for (let i = 0; i < longos; i++) som(1175, .8, .35);
+  for (let i = 0; i < curtos; i++) som(2093, .17, .19);
+}
+const espera = ms => new Promise(r => setTimeout(r, ms));
+async function ensaia(nome) {
+  const d = D[nome], eu = ++vez;
+  motor.desenho(d.codigo_m[0] | d.codigo_m[1] << 7); diz(`${d.codigo}: ${extenso(d.bipes)}. ${d.nome}`);
+  if (junto.checked) manda({ acao: "testar", nome }); else bipa(d.bipes);
+  await espera(d.bipes[0] * 1150 + d.bipes[1] * 360 + 800); if (eu === vez) motor.letreiro(d.letras, 290, 2);
+}
+for (const n in D) {
+  const d = D[n], l = cria("tr", undefined, $(d.codigo[0] === "F" ? "#graves" : "#alertas")), c = cria("td", undefined, l);
+  cria("b", d.codigo, c); cria("br", undefined, c); cria("small", extenso(d.bipes), c); cria("td", d.nome, l); cria("td", d.fazer, l);
+  const b = cria("button", "Ensaiar", cria("td", undefined, l)); b.setAttribute("aria-label", "Ensaiar " + d.codigo); b.onclick = () => { ensaia(n); $("#visor").scrollIntoView({ block: "center" }); };
+}
+$("#exemplo").onclick = () => ensaia("disco_defeito");
+$("#calor-ver").onclick = () => { vez++; motor.letreiro(UPSON.aviso_calor, 290, 2); diz("Aviso de temperatura alta"); if (junto.checked) manda({ acao: "testar_calor" }); $("#visor").scrollIntoView({ block: "center" }); };
+$("#conferir").onclick = () => manda({ acao: "diagnosticar" }); $("#silenciar").onclick = () => manda({ acao: "silenciar" });
+motor.letreiro(UPSON.tudo_ok, 290, 0); diz("Assim aparece quando está tudo certo");
+function sinal(id, texto, classe) { const e = $("#" + id); e.className = "sinal " + classe; $("b", e).textContent = texto; }
+aoMudarEstado.push((s, e) => {
+  if (!s) return falha(e); falha();
+  const p = s.diagnosticos, b = s.placa;
+  sinal("s-geral", p.length ? p.map(x => x.codigo).join(", ") : "Nenhum", p.length ? "nao" : "sim");
+  sinal("s-temp", s.temperatura === null ? "Sem sensor" : s.temperatura + " °C", s.estado === "quente" ? "nao" : "sim");
+  sinal("s-placa", !s.conectado ? "Desconectado" : !b ? "Conectado" : `USB ${(b.usb / 1000).toFixed(1).replace(".", ",")} V, travou ${b.travadas}x`, !s.conectado || b && b.travadas ? "nao" : "sim");
+  $("#lista").replaceChildren(...p.map(x => { const c = cria("div"); c.className = x.codigo[0] === "F" ? "perigo" : "aviso"; cria("b", `${x.codigo}. ${x.titulo}${x.detalhe ? ": " + x.detalhe : ""}`, c); cria("br", undefined, c); c.append(x.fazer + (x.calado ? " (silenciado)" : "")); return c; }));
+  $("#passado").hidden = !s.historico.length;
+  $("#historico").replaceChildren(...s.historico.slice(0, 15).map(x => { const l = cria("tr"); cria("td", new Date(x.quando * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }), l); cria("td", x.codigo, l); cria("td", x.titulo + (x.detalhe ? ": " + x.detalhe : ""), l); return l; }));
+});
+</script></body></html>

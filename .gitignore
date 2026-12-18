@@ -1,0 +1,17 @@
+# Baixados pelo ./instalar.sh (compilador do Arduino, bibliotecas, ambiente Python)
+/ferramentas/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Compilações avulsas do firmware
+build/
+
+# Editores e sistema
+.vscode/
+.idea/
+*.swp
+*~
+.directory
+.DS_Store

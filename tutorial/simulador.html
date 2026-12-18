@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador do display UPSON 188</title><link rel="stylesheet" href="estilo.css"></head><body>
+<nav class="topo"><div><a href="index.html">Montagem</a><a href="calibrar.html">Calibração</a><a href="turbo.html">Turbo e música</a><a href="diagnostico.html">Diagnóstico</a><a href="simulador.html" aria-current="page">Simulador</a><span id="estado"></span></div></nav>
+<header class="topo"><h1>Simulador</h1><p>Veja as animações na tela antes de ligar os fios. Elas usam os mesmos dados gravados no Arduino.</p></header>
+<main><section><div class="dupla"><div><div class="visor" id="visor"></div><p id="agora" style="margin-top:10px"></p></div><div>
+<div class="linha"><label><input type="checkbox" id="junto"> Mostrar também no display de verdade</label></div>
+<h3>Temperatura do processador</h3><div class="linha"><input type="range" id="temp" min="20" max="110" value="42" aria-label="Temperatura"><output id="vtemp">42</output> °C</div>
+<h3>Animações</h3><div class="linha" id="botoes"></div>
+<h3>Progresso</h3><div class="linha"><input type="range" id="prog" min="0" max="100" value="45" aria-label="Progresso"><output id="vprog">45</output></div>
+<h3>Número</h3><div class="linha"><input type="number" id="num" min="0" max="199" value="166" aria-label="Número"><button id="bnum">Mostrar</button></div>
+<p class="aviso" id="erro" hidden></p></div></div></section></main>
+<script src="animacoes.js"></script><script src="comum.js"></script><script>
+"use strict";
+const motor = new Motor(criaDisplay($("#visor"))), junto = $("#junto");
+const manda = p => { $("#erro").hidden = true; if (junto.checked) api(p).catch(e => { $("#erro").hidden = false; $("#erro").textContent = e.message; }); };
+const botao = (n, f) => { const b = document.createElement("button"); b.textContent = n; b.onclick = f; $("#botoes").append(b); };
+botao("ocioso (tudo)", () => { motor.ocioso(); manda({ acao: "estado", nome: "ocioso" }); });
+for (const n in UPSON.animacoes) botao(n, () => { motor.comeca(n, 0); manda({ acao: "estado", nome: n }); });
+$("#prog").oninput = e => { const v = +e.target.value; $("#vprog").textContent = v; motor.progresso(v); manda({ acao: "progresso", valor: v }); };
+$("#temp").oninput = e => { const v = +e.target.value; $("#vtemp").textContent = v; motor.temperatura(v, v >= 80); manda({ acao: "estado", nome: "temperatura" }); };
+$("#bnum").onclick = () => { const v = Math.max(0, Math.min(199, Math.round(+$("#num").value || 0))); $("#num").value = v; motor.numero(v); manda({ acao: "numero", valor: v }); };
+junto.onchange = () => { if (!junto.checked) { junto.checked = true; manda({ acao: "auto" }); junto.checked = false; } };
+setInterval(() => $("#agora").textContent = motor.modo === "fixo" ? "" : "Mostrando: " + (motor.modo === "progresso" || motor.modo === "temperatura" ? `${motor.modo}, ${motor.num}` : motor.nome), 200);
+const h = decodeURIComponent(location.hash.slice(1)); if (UPSON.animacoes[h]) motor.comeca(h, 0);
+</script></body></html>

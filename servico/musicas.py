@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Converte musicas.txt (RTTTL) em firmware/upson188/musicas.h."""
+import math
+import re
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+EVENTOS = ("cpu_quente", "concluido")     # avisos do computador: uma música cada um, ou nenhuma
+TOM = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11, "h": 11}
+NOTA = re.compile(r"^(\d+)?([a-hp])(#)?(\.)?(\d)?(\.)?$")
+
+
+def rtttl(linha):
+    """Devolve (nome, [(nota MIDI ou 0 para pausa, duração em ms)])."""
+    try:
+        nome, padroes, notas = (p.strip() for p in linha.split(":", 2))
+        p = {"d": 4, "o": 6, "b": 63} | {k.strip(): int(v) for k, v in (x.split("=") for x in padroes.lower().split(",") if x.strip())}
+    except ValueError:
+        raise ValueError(f"linha RTTTL inválida: {linha[:40]}") from None
+    if p["b"] <= 0 or p["d"] <= 0:
+        raise ValueError(f"{nome}: 'b' e 'd' precisam ser maiores que zero")
+    saida = []
+    for n in filter(None, (x.strip() for x in notas.lower().split(","))):
+        m = NOTA.match(n)
+        if not m:
+            raise ValueError(f"{nome}: não entendi a nota '{n}'")
+        ms = 240000 / p["b"] / (int(m[1] or 0) or p["d"]) * (1.5 if m[4] or m[6] else 1)
+        tom = 0 if m[2] == "p" else 12 * (int(m[5] or p["o"]) + 1) + TOM[m[2]] + bool(m[3])
+        if tom and not 48 <= tom <= 119:
+            raise ValueError(f"{nome}: nota '{n}' fora do alcance (oitavas 3 a 8)")
+        if not 8 <= ms <= 65535:
+            raise ValueError(f"{nome}: a nota '{n}' ficou com {ms:.0f} ms; confira o andamento b={p['b']}")
+        saida.append((tom, round(ms)))
+    if not 0 < len(saida) < 256 or not any(tom for tom, _ in saida):
+        raise ValueError(f"{nome}: precisa ter de 1 a 255 notas, e não só pausas")
+    return nome, saida
+
+
+def ler(caminho=RAIZ / "musicas.txt"):
+    """Devolve ({nome: notas}, {'turbo_ligado': ([nomes], número), ..., 'concluido': nome ou None, ...}, volume)."""
+    musicas, eventos, ajustes = {}, dict.fromkeys(EVENTOS), {"volume": 90, "oitava": "auto"}
+    for linha in caminho.read_text().splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#"):
+            continue
+        m = re.match(r"^(turbo_(?:des)?ligado)\s*=\s*(\S.*?)\s+(\d+)$", linha)
+        q = re.match(rf"^({'|'.join(EVENTOS)})\s*=\s*(\S+)$", linha)
+        a = re.match(r"^(volume|oitava)\s*=\s*(auto|-?\d+)$", linha)
+        if a:
+            ajustes[a[1]] = a[2] if a[2] == "auto" else int(a[2])
+        elif m:
+            eventos[m[1]] = (m[2].replace(",", " ").split(), int(m[3]))
+        elif q:
+            eventos[q[1]] = q[2]
+        else:
+            nome, notas = rtttl(linha)
+            musicas[nome] = notas
+    for k in ("turbo_ligado", "turbo_desligado"):
+        nomes, numero = eventos.get(k, ([], 0))
+        if not nomes or any(n not in musicas for n in nomes) or numero > 199:
+            raise ValueError(f"musicas.txt: '{k}' precisa de músicas existentes e um número até 199")
+    for k in EVENTOS:
+        if eventos[k] not in (None, *musicas):
+            raise ValueError(f"musicas.txt: '{k}' usa uma música que não existe: {eventos[k]}")
+    if ajustes["volume"] == "auto" or not 0 <= ajustes["volume"] <= 100:
+        raise ValueError("musicas.txt: 'volume' deve ir de 0 a 100")
+    return {n: transpoe(v, ajustes["oitava"]) for n, v in musicas.items()}, eventos, ajustes["volume"]
+
+
+def transpoe(notas, oitava):
+    """Muda de oitava. 'auto' aproxima a música de 2048 Hz (MIDI 96), a ressonância destes speakers."""
+    sons = [(t, ms) for t, ms in notas if t]
+    if oitava == "auto":
+        media = sum(t * ms for t, ms in sons) / sum(ms for _, ms in sons)
+        oitava = math.floor((96 - media) / 12 + 0.5)
+    while sons and max(t for t, _ in sons) + 12 * oitava > 119:
+        oitava -= 1
+    while sons and min(t for t, _ in sons) + 12 * oitava < 48:
+        oitava += 1
+    return [(t + 12 * oitava if t else 0, ms) for t, ms in notas]
+
+
+def gerar_h():
+    musicas, eventos, volume = ler()
+    nomes = list(musicas)
+    s = ["// GERADO por servico/musicas.py - edite musicas.txt", "#pragma once", "#include <avr/pgmspace.h>",
+         "struct Nota { uint8_t tom; uint16_t ms; } __attribute__((packed));",
+         "struct Musica { const Nota* notas; uint8_t total; };", ""]
+    for i, n in enumerate(nomes):
+        s += [f"const Nota N{i}[] PROGMEM = {{ // {n}", "  " + ", ".join(f"{{{t},{ms}}}" for t, ms in musicas[n]), "};"]
+    s += ["const Musica MUSICAS[] PROGMEM = {"] + [f"  {{N{i}, {len(musicas[n])}}}, // {i} {n}" for i, n in enumerate(nomes)] + ["};",
+          f"#define TOTAL_MUSICAS {len(nomes)}", f"#define VOLUME_INICIAL {volume}"]
+    for k in ("turbo_ligado", "turbo_desligado"):
+        lista, num = eventos[k]
+        s += [f"const uint8_t {k.upper()}_MUSICAS[] PROGMEM = {{{', '.join(str(nomes.index(n)) for n in lista)}}};", f"#define {k.upper()}_NUMERO {num}"]
+    return "\n".join(s) + "\n"
+
+
+if __name__ == "__main__":
+    try:
+        (RAIZ / "firmware/upson188/musicas.h").write_text(gerar_h())
+    except (OSError, ValueError) as e:
+        sys.exit(str(e))
+    print("músicas:", ", ".join(ler()[0]))

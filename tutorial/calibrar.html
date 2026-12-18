@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calibração do display UPSON 188</title><link rel="stylesheet" href="estilo.css"></head><body>
+<nav class="topo"><div><a href="index.html">Montagem</a><a href="calibrar.html" aria-current="page">Calibração</a><a href="turbo.html">Turbo e música</a><a href="diagnostico.html">Diagnóstico</a><a href="simulador.html">Simulador</a><span id="estado"></span></div></nav>
+<header class="topo"><h1>Calibração</h1><p>O Arduino acende um fio por vez. Olhe para o display e clique aqui na barrinha que acendeu.</p></header>
+<main><section><h2>1. Confira os fios</h2><p>O Arduino mede cada fio sozinho. Se algum estiver vermelho, mude a ponta dele para o pino marcado com o mesmo nome no desenho: ele fica verde na hora. <span class="so-com">Pode mexer com o USB ligado, menos no fio vermelho do 5V.</span></p>
+<div class="linha"><button class="forte" id="fios-liga">Conferir os fios</button></div><p class="aviso" id="fios-erro" hidden></p>
+<div id="fios-painel" hidden><p class="grande" id="fios-msg" aria-live="polite"></p>
+<div class="dupla"><figure id="fig-fios" style="margin:0"></figure><div class="rolagem"><table><thead><tr><th>Arduino</th><th>Pino do display</th><th>Situação</th></tr></thead><tbody id="fios-tabela"></tbody></table></div></div>
+<div class="sinais"><div class="sinal" id="fs-speaker">Speaker<b></b></div><div class="sinal" id="fs-turbo">Chave turbo<b></b></div></div></div></section>
+<section><h2>2. Diga qual barrinha acende</h2><p class="aviso" id="erro" hidden></p><div class="dupla"><div class="visor" id="visor"></div><div>
+<p class="grande" id="msg" aria-live="polite">Com os 15 fios ligados, clique em começar.</p>
+<div id="b-inicio"><div class="linha"><button data-escolha="r=0">Sem resistores</button><button data-escolha="r=1">Com resistores de 330&nbsp;Ω</button></div>
+<p class="so-sem">O fio vermelho do display deve estar no <b>3.3V</b> do Arduino.</p><p class="so-com">Cada barrinha tem o seu resistor, e o fio vermelho do display está no <b>5V</b>.</p>
+<p><label><input type="checkbox" id="confere"> Conferi o fio vermelho, e os fios provisórios do LED (D8, D11 a D13 e A4) e a ponta de prova já saíram</label></p><button class="forte" id="comecar" disabled>Começar</button></div>
+<div class="linha" id="b-passo" hidden><button id="nada">Nada acendeu</button><button id="voltar">Voltar um</button><button id="polaridade" class="so-com">Nada acende em nenhum fio</button><button id="cancelar">Cancelar</button></div>
+<div class="linha" id="b-fim" hidden><button class="forte" id="salvar">Gravar no Arduino</button><button id="refazer">Refazer</button></div>
+<div class="linha" id="b-teste" hidden><button class="forte" id="certo">Está certo, terminar</button><button id="errado">Está errado, refazer</button></div>
+<p id="resumo"></p></div></div></section>
+<section><h2>Nada acende?</h2>
+<p>Clique em “Nada acendeu” para pular um fio. Se <b>nenhum</b> acender, confira o fio vermelho: <span class="so-sem">do 3.3V do Arduino (quarto furo de cima para baixo) ao pino 5V do display.</span><span class="so-com">do 5V do Arduino ao pino 5V do display.</span></p>
+<p>Se acender só metade do “1”, clique no “1” mesmo assim: a outra metade está solta e vai na mesma fileira da protoboard.</p></section>
+<section><h2>Medir os pinos</h2><p>Mostra o sinal que o Arduino está enviando a cada pino agora: a porcentagem do tempo em que ele acende a barrinha. Ajuda a saber se o defeito está no fio ou no Arduino.</p>
+<div class="linha"><button id="medir">Medir agora</button></div><div class="rolagem"><table id="medida"></table></div></section></main>
+<script src="comum.js"></script><script>
+"use strict";
+const PINOS_CAL = [2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18];   // D9 e D10 são do speaker, A5 do turbo
+const TOTAL = PINOS_CAL.length;
+let passo = -1, seg = {}, anodo = 1, vivo = null, ocupado = false;      // seg: barrinha -> pino
+const tela = criaDisplay($("#visor"), i => passo >= 0 && passo < TOTAL && marca([i]));
+const mostra = id => ["b-inicio", "b-passo", "b-fim", "b-teste"].forEach(b => $("#" + b).hidden = b !== id);
+const falha = t => { $("#erro").hidden = !t; $("#erro").textContent = t || ""; };
+async function faz(f) { if (ocupado) return; ocupado = true; try { falha(); await f(); } catch (e) { falha(e.message); } ocupado = false; }
+function pinta() { const p = PINOS_CAL[passo]; tela.classes(i => seg[i] === undefined ? "" : seg[i] === p ? "marcado" : "feito"); $("#resumo").textContent = `${Object.keys(seg).length} de ${BARRINHAS} barrinhas identificadas.`; }
+async function vai(n) {
+  passo = n;
+  if (n < TOTAL) { await api({ acao: "cal_pino", pino: PINOS_CAL[n] }); $("#msg").textContent = `Fio ${n + 1} de ${TOTAL} (${NOME_PINO(PINOS_CAL[n])}): qual barrinha acendeu?`; $("#voltar").disabled = n === 0; mostra("b-passo"); }
+  else {
+    const faltam = Array.from({ length: BARRINHAS }, (_, i) => i).filter(i => seg[i] === undefined);
+    $("#msg").textContent = faltam.length ? `Ficaram sem fio: ${faltam.map(NOME_SEG).join("; ")}. Você pode gravar assim mesmo.` : "Todas as barrinhas foram encontradas.";
+    $("#salvar").disabled = faltam.length === BARRINHAS; mostra("b-fim");
+  }
+  pinta();
+}
+const limpa = p => { for (const i in seg) if (seg[i] === p) delete seg[i]; };
+const marca = lista => faz(async () => { const p = PINOS_CAL[passo]; limpa(p); lista.forEach(i => seg[i] = p); await vai(passo + 1); });
+function inicia() { seg = {}; clearInterval(vivo); vivo = setInterval(() => api({ acao: "cal_vivo" }).catch(() => { }), 5000); return vai(0); }
+async function encerra(texto) { clearInterval(vivo); passo = -1; await api({ acao: "cal_fim" }); $("#msg").textContent = texto; mostra("b-inicio"); $("#comecar").textContent = "Calibrar de novo"; }
+$("#confere").onchange = e => $("#comecar").disabled = !e.target.checked;
+$("#comecar").onclick = () => faz(async () => { paraFios(); const e = await api(); if (!e.conectado) throw new Error("Arduino desconectado: " + e.erro); anodo = montagem.r && e.config && !e.config.anodo ? 0 : 1; await api({ acao: "cal_resistores", valor: montagem.r }); await inicia(); });
+$("#nada").onclick = () => marca([]);
+$("#voltar").onclick = () => faz(async () => { limpa(PINOS_CAL[passo - 1]); await vai(passo - 1); });
+$("#polaridade").onclick = () => faz(async () => { anodo = 1 - anodo; await api({ acao: "cal_polaridade", anodo }); await inicia(); $("#msg").textContent = `Troquei o tipo de display para ${anodo ? "anodo" : "catodo"} comum${anodo ? "" : " (o fio vermelho deve ir do 5V do display ao GND do Arduino)"}. Alguma barrinha acendeu com o ${NOME_PINO(2)}?`; });
+$("#cancelar").onclick = () => faz(() => encerra("Calibração cancelada. Nada foi gravado.")); $("#refazer").onclick = $("#errado").onclick = () => faz(inicia);
+$("#salvar").onclick = () => faz(async () => { await api({ acao: "cal_salvar", anodo, resistores: montagem.r, pinos: Array.from({ length: BARRINHAS }, (_, i) => seg[i] ?? 255) });
+  tela.classes(() => "feito"); $("#msg").textContent = "Gravado. O display deve mostrar a sequência 188, 166, 199, 45 e 123. Está certo?"; mostra("b-teste");
+  (async () => { for (const n of [188, 166, 199, 45, 123, 188]) { if ($("#b-teste").hidden) return; await api({ acao: "cal_numero", valor: n }).catch(() => { }); tela.classes(i => mascaraNumero(n) >> i & 1 ? "marcado" : ""); await new Promise(r => setTimeout(r, 1500)); } })(); });
+$("#certo").onclick = () => faz(() => encerra("Pronto! O display já está trabalhando com o Window Maker."));
+$("#medir").onclick = () => faz(async () => { const m = (await api({ acao: "medir" })).medida, t = $("#medida"), a = (await api()).config; t.replaceChildren(); const c = t.insertRow(), v = t.insertRow();
+  m.forEach((x, i) => { c.insertCell().textContent = NOME_PINO(i + 2); v.insertCell().textContent = x === "-" ? "livre" : (a && !a.anodo ? 100 - x : x) + "%"; }); });
+/* ---- conferência dos fios, ao vivo */
+const SITUACAO = { barrinha: "Certo", comum: "No terra comum da placa", solto: "Não chega ao display", terra: "Encostando no GND", energia: "Direto no 5V", sem_resistor: "Sem resistor", unido: "Encostando em outro fio", incerto: "Não dá para medir no 3.3V" };
+let conferindo = false, nosFios = null;
+const listaF = listaFios(lePinos());
+function montaFios() {
+  if (nosFios) return; const s = svg("svg", { viewBox: "0 0 560 700", role: "img", "aria-label": "Pinos do display vistos por trás, com o fio que vai em cada um" }); $("#fig-fios").append(s);
+  const c = document.createElement("figcaption"); c.textContent = "Display visto por trás, com UPSON embaixo. Cada etiqueta é o pino do Arduino que deve chegar ali."; $("#fig-fios").append(c);
+  desenhaPlaca(s); nosFios = svg("g", {}, s);
+}
+function mostraFios(fios, s) {
+  const corpo = $("#fios-tabela"); corpo.replaceChildren(); nosFios.replaceChildren(); let bons = 0, incertos = 0;
+  for (const f of listaF) {
+    const e = fios[f.pino], bom = e === "barrinha"; bons += bom; incertos += e === "incerto";
+    const tr = corpo.insertRow(); [NOME_PINO(f.pino), f.pinos.map(p => PINO[p].nome).join(" + "), SITUACAO[e] || "?"].forEach(x => tr.insertCell().textContent = x);
+    tr.className = bom ? "bom" : e === "incerto" ? "" : "ruim";
+    for (const id of f.pinos) etiqueta(nosFios, PINO[id].x, PINO[id].y, NOME_PINO(f.pino), bom ? "#0b7a45" : e === "incerto" ? "#59665f" : "#c4261c", "middle", 17);
+  }
+  $("#fios-msg").textContent = bons === listaF.length ? `Todos os ${bons} fios estão certos. Pode calibrar no passo 2.` : bons + incertos === listaF.length ? `Nenhum erro encontrado. Sem resistores, ${incertos} fios só aparecem na calibração.` : `${bons} de ${listaF.length} fios certos. Corrija os vermelhos.`;
+  const sinal = (id, sim, t) => { $(id).className = "sinal " + (sim ? "sim" : ""); $(id + " b").textContent = t; };
+  if (s) { if (s.speaker !== null) sinal("#fs-speaker", s.speaker, s.ponte ? "Ligado em D9 e D10" : s.speaker ? "Ligado em D9 e GND" : "Não encontrado em D9 e D10"); sinal("#fs-turbo", s.turbo, s.turbo ? "Fechada (turbo ligado)" : "Aberta, ou sem fio. Aperte para testar"); }
+}
+async function vigiaFios() {
+  if (!conferindo) return;
+  try { const { fios } = await api({ acao: "cal_fios", resistores: montagem.r }), e = await api(); if (!conferindo) return; mostraFios(fios, e.sensores); $("#fios-erro").hidden = true; }
+  catch (e) { $("#fios-erro").hidden = false; $("#fios-erro").textContent = e.message; }
+  setTimeout(vigiaFios, 600);
+}
+function paraFios() { if (!conferindo) return; conferindo = false; $("#fios-liga").textContent = "Conferir os fios"; }
+$("#fios-liga").onclick = () => {
+  if (conferindo) { paraFios(); api({ acao: "cal_fim" }).catch(() => { }); return; }
+  if (passo >= 0) { $("#fios-erro").hidden = false; $("#fios-erro").textContent = "Termine ou cancele a calibração antes de conferir os fios."; return; }
+  montaFios(); conferindo = true; $("#fios-painel").hidden = false; $("#fios-liga").textContent = "Parar de conferir"; vigiaFios();
+};
+addEventListener("pagehide", () => { if (passo >= 0 || conferindo) fetch("/api/acao", { method: "POST", keepalive: true, headers: { "X-Upson": "1" }, body: '{"acao":"cal_fim"}' }); });
+aoMudarEstado.push((s, e) => { if (!s) falha(e); else if (passo < 0 && s.conectado) falha(); });
+</script></body></html>

@@ -1,0 +1,40 @@
+"""Compila e controla o Arduino virtual (testes/virtual): o firmware de verdade, sem precisar da placa."""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "servico"))
+# a montagem simulada: pino -> barrinha (igual a BARRINHA em virtual.cpp)
+FIOS = {2: 9, 3: 3, 4: 14, 5: 0, 6: 12, 7: 7, 8: 5, 11: 11, 12: 1, 13: 13, 14: 8, 15: 2, 16: 10, 17: 6, 18: 4}
+
+
+class Virtual:
+    def __init__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        exe = Path(self.tmp.name) / "virtual"
+        subprocess.run(["g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter", "-I", RAIZ / "testes/virtual",
+                        "-I", RAIZ / "firmware/upson188", RAIZ / "testes/virtual/virtual.cpp", "-o", exe, "-lutil"], check=True)
+        self.p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.porta = self.p.stdout.readline().strip()
+
+    def __call__(self, texto):
+        self.p.stdin.write(texto + "\n")
+        self.p.stdin.flush()
+        r = self.p.stdout.readline().strip()
+        return json.loads(r) if r.startswith("{") else r
+
+    def fechar(self):
+        self.p.kill()
+        self.p.wait()
+        self.tmp.cleanup()
+
+
+if __name__ == "__main__":
+    v = Virtual()
+    print(f"Arduino virtual em {v.porta}. Comandos no começo de testes/virtual/virtual.cpp; Ctrl+D encerra.", flush=True)
+    for linha in sys.stdin:
+        print(v(linha.strip()), flush=True)
+    v.fechar()
