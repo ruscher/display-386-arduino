@@ -41,11 +41,11 @@ function desenhaProva() {
   else fio(sp, a(FURO.A0), ponta, LARANJA, 230, 9);
   etiqueta(sp, a(FURO[furo])[0] - 15, a(FURO[furo])[1] - 2, nome, VERMELHO, "end", 26); etiqueta(sp, a(FURO.A0)[0] - 15, a(FURO.A0)[1], "A0", LARANJA, "end", 26);
 }
-let provando = false, renova = 0;
+let provando = false, renova = 0, rodada = 0;      // rodada: uma cadeia de consultas só, mesmo religando rápido
 const falha = t => { $("#prova-erro").hidden = !t; $("#prova-erro").textContent = t || ""; };
 function sinalProva(texto, classe) { $("#s-prova").className = "sinal " + (classe || ""); $("#s-prova b").textContent = texto; }
-async function vigiaProva() {
-  if (!provando) return;
+async function vigiaProva(eu) {
+  if (!provando || eu !== rodada) return;
   try {
     if (performance.now() - renova > 5000) { await api({ acao: "cal_vivo" }); renova = performance.now(); }
     const s = await api(), p = s.prova;
@@ -55,15 +55,16 @@ async function vigiaProva() {
     if (p.toca === "barrinha") sinalProva("É uma barrinha! Qual acendeu?", "sim");
     else if (p.toca === "energia") sinalProva(montagem.r ? `Pino de energia (${volts}), pule este` : `Energia direta ou fio vermelho no 5V (${volts})`, "nao");
     else sinalProva("Não encostou em nada útil");
-    falha(); setTimeout(vigiaProva, 300);
-  } catch (e) { paraProva(); falha(e.message); }
+    if (eu !== rodada) return;
+    falha(); setTimeout(vigiaProva, 300, eu);
+  } catch (e) { if (eu === rodada) { paraProva(); falha(e.message); } }
 }
 function paraProva() { if (!provando) return; provando = false; $("#prova-liga").textContent = "Ligar a ponta de prova"; sinalProva("Desligada"); api({ acao: "cal_fim" }).catch(() => { }); }
 $("#prova-liga").onclick = async () => {
   if (provando) return paraProva();
   try {
     await api({ acao: "cal_resistores", valor: montagem.r }); await api({ acao: "cal_prova", valor: 1 });
-    provando = true; renova = performance.now(); $("#prova-liga").textContent = "Desligar a ponta de prova"; vigiaProva();
+    provando = true; renova = performance.now(); $("#prova-liga").textContent = "Desligar a ponta de prova"; vigiaProva(++rodada);
   } catch (e) { falha(e.message); }
 };
 addEventListener("pagehide", () => { if (provando) fetch("/api/acao", { method: "POST", keepalive: true, headers: { "X-Upson": "1" }, body: '{"acao":"cal_fim"}' }); });

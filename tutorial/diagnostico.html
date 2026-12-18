@@ -74,8 +74,8 @@ upson texto "ola mundo"   # passa qualquer texto: bom para os seus scripts</pre>
 </main><script src="animacoes.js"></script><script src="comum.js"></script><script>
 "use strict";
 const motor = new Motor(criaDisplay($("#visor"))), D = UPSON.diagnosticos, junto = $("#junto");
-const diz = t => $("#agora").textContent = t, falha = t => { $("#erro").hidden = !t; $("#erro").textContent = t || ""; };
-const manda = p => api(p).then(r => (falha(), r), e => falha(e.message));
+const diz = t => $("#agora").textContent = t, falha = t => avisaErro(t);
+const manda = p => api(p).then(r => (avisaErro("", true), r), e => avisaErro(e.message, true));
 const extenso = ([l, c]) => (l ? "1 longo e " : "") + `${c} curto${c > 1 ? "s" : ""}`;
 const cria = (tag, texto, pai) => { const e = document.createElement(tag); if (texto !== undefined) e.textContent = texto; if (pai) pai.append(e); return e; };
 /* Os mesmos tempos e tons do Arduino (upson188.ino, comecaNota). */

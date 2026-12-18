@@ -5,8 +5,10 @@
 <main><section><div class="dupla"><div><div class="visor" id="visor"></div><p id="agora" style="margin-top:10px"></p></div><div>
 <div class="linha"><label><input type="checkbox" id="junto"> Mostrar também no display de verdade</label></div>
 <h3>Temperatura do processador</h3><div class="linha"><input type="range" id="temp" min="20" max="110" value="42" aria-label="Temperatura"><output id="vtemp">42</output> °C</div>
+<p><small>O display de verdade mostra a temperatura real do processador, não a escolhida aqui.</small></p>
 <h3>Animações</h3><div class="linha" id="botoes"></div>
 <h3>Progresso</h3><div class="linha"><input type="range" id="prog" min="0" max="100" value="45" aria-label="Progresso"><output id="vprog">45</output></div>
+<p><small>No display de verdade, chegar a 100 comemora: “Concluído” e o Tema da Vitória.</small></p>
 <h3>Número</h3><div class="linha"><input type="number" id="num" min="0" max="199" value="166" aria-label="Número"><button id="bnum">Mostrar</button></div>
 <p class="aviso" id="erro" hidden></p></div></div></section></main>
 <script src="animacoes.js"></script><script src="comum.js"></script><script>
@@ -16,8 +18,10 @@ const manda = p => { $("#erro").hidden = true; if (junto.checked) api(p).catch(e
 const botao = (n, f) => { const b = document.createElement("button"); b.textContent = n; b.onclick = f; $("#botoes").append(b); };
 botao("ocioso (tudo)", () => { motor.ocioso(); manda({ acao: "estado", nome: "ocioso" }); });
 for (const n in UPSON.animacoes) botao(n, () => { motor.comeca(n, 0); manda({ acao: "estado", nome: n }); });
-$("#prog").oninput = e => { const v = +e.target.value; $("#vprog").textContent = v; motor.progresso(v); manda({ acao: "progresso", valor: v }); };
-$("#temp").oninput = e => { const v = +e.target.value; $("#vtemp").textContent = v; motor.temperatura(v, v >= 80); manda({ acao: "estado", nome: "temperatura" }); };
+$("#prog").oninput = e => { const v = +e.target.value; $("#vprog").textContent = v; motor.progresso(v); };
+$("#prog").onchange = e => manda({ acao: "progresso", valor: +e.target.value });      // ao soltar: um pedido, e não um por passo
+$("#temp").oninput = e => { const v = +e.target.value; $("#vtemp").textContent = v; motor.temperatura(v, v >= 80); };
+$("#temp").onchange = () => manda({ acao: "estado", nome: "temperatura" });      // o display real mostra a temperatura de verdade
 $("#bnum").onclick = () => { const v = Math.max(0, Math.min(199, Math.round(+$("#num").value || 0))); $("#num").value = v; motor.numero(v); manda({ acao: "numero", valor: v }); };
 junto.onchange = () => { if (!junto.checked) { junto.checked = true; manda({ acao: "auto" }); junto.checked = false; } };
 setInterval(() => $("#agora").textContent = motor.modo === "fixo" ? "" : "Mostrando: " + (motor.modo === "progresso" || motor.modo === "temperatura" ? `${motor.modo}, ${motor.num}` : motor.nome), 200);

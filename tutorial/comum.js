@@ -16,7 +16,7 @@ const NOME_PINO = p => p >= 14 ? "A" + (p - 14) : "D" + p;
 
 /* ---------------------------------------------------------------- display 188 */
 function criaDisplay(alvo, aoClicar) {
-  const s = svg("svg", { viewBox: "0 0 430 260", role: "img", "aria-label": "Display de sete segmentos 188" });
+  const s = svg("svg", { viewBox: "0 0 430 260", role: aoClicar ? "group" : "img", "aria-label": "Display de sete segmentos 188" });
   const g = svg("g", { transform: "translate(34 14) skewX(-6)" }, s), segs = [];
   const h = (x, y) => `${x},${y} ${x + 11},${y - 11} ${x + 79},${y - 11} ${x + 90},${y} ${x + 79},${y + 11} ${x + 11},${y + 11}`;
   const v = (x, y) => `${x},${y} ${x + 11},${y + 11} ${x + 11},${y + 79} ${x},${y + 90} ${x - 11},${y + 79} ${x - 11},${y + 11}`;
@@ -59,7 +59,7 @@ class Motor {
     if (++this.q >= UPSON.animacoes[this.nome].q.length) { this.q = 0; if (this.vezes && --this.vezes === 0) return true; }
     this.quadro(); return false;
   }
-  comeca(nome, vezes) { this.modo = "animacao"; this.toca(nome, vezes); }
+  comeca(nome, vezes) { this.modo = "animacao"; this.fase = 0; this.toca(nome, vezes); }
   /* todas as animações em ordem sorteada; a temperatura entra a cada quatro */
   ocioso() {
     this.modo = "show"; this.fase = 0;
@@ -74,7 +74,7 @@ class Motor {
   vivo(modo, n, abre, vezes, pisca) {
     const igual = this.modo === modo && this.abre === abre; this.num = n; if (igual) return;
     if (this.modo !== modo) this.atual = 0;
-    Object.assign(this, { modo, abre, abreVezes: vezes, pisca, abertura: true }); this.toca(abre, vezes);
+    Object.assign(this, { modo, abre, abreVezes: vezes, pisca, abertura: true, fase: 0 }); this.toca(abre, vezes);
   }
   progresso(n, abre = "pingue") { this.vivo("progresso", n, abre, abre === "pingue" ? 3 : 1, false); }
   temperatura(n, quente) { this.temp = n; this.vivo("temperatura", n, quente ? "quente" : "graus", quente ? 2 : 1, !!quente); }
@@ -208,6 +208,7 @@ for (const l of [14, 15]) for (const [c, x] of [["3", 150], ["4", 190]])
 const PINO = Object.fromEntries(PINOS.map(p => [p.id, p]));
 
 function desenhaPlaca(pai, aoClicar) {   // ocupa 560 x 690
+  if (aoClicar) (pai.ownerSVGElement || pai).setAttribute("role", "group");      // com pinos clicáveis, não é só uma imagem
   svg("rect", { x: 30, y: 20, width: 500, height: 655, rx: 6, fill: "#0b6b45" }, pai);
   for (const [x, y, l, a] of [[50, 60, 80, 600], [50, 580, 160, 80], [430, 60, 80, 600]]) svg("rect", { x, y, width: l, height: a, fill: "#1a1f1c" }, pai);
   const txt = (x, y, t, at = {}) => svg("text", { x, y, fill: "#fff", "font-size": 24, "font-weight": 700, "font-family": "DejaVu Sans, sans-serif", "text-anchor": "middle", ...at }, pai, t);
@@ -256,9 +257,17 @@ async function api(pedido) {
   try {
     r = await fetch(pedido ? "/api/acao" : "/api/estado", pedido ? { method: "POST", headers: { "X-Upson": "1", "Content-Type": "application/json" }, body: JSON.stringify(pedido) } : {});
   } catch { throw new Error("O serviço não respondeu. Inicie com: systemctl --user start upson"); }
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.erro || "Erro " + r.status);
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j) throw new Error((j && j.erro) || `Erro ${r.status}: abra esta página por http://localhost:8188`);
   return j;
+}
+/* Aviso em #erro. O de uma ação (acao = true) fica 8 s ou até a próxima ação: a consulta de estado não o apaga. */
+let erroAcao = "", erroAcaoAte = 0;
+function avisaErro(t, acao) {
+  const e = $("#erro"); if (!e) return;
+  if (acao) [erroAcao, erroAcaoAte] = [t || "", t ? performance.now() + 8000 : 0];
+  else if (!t && performance.now() < erroAcaoAte) t = erroAcao;      // o estado voltou ao normal: reaparece o erro da ação
+  e.hidden = !t; e.textContent = t || "";
 }
 const aoMudarEstado = [];
 async function vigiaEstado() {

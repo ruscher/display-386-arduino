@@ -85,8 +85,8 @@ aoMudarMontagem.push(() => {
     `Fio macho–macho: do IOREF do Arduino (o segundo furo de cima do lado esquerdo, que fornece 5V) ao furo ${n("J")}${M}.`, "Recoloque o USB. Se o LED não acender com o turbo ligado, inverta as pernas."]
     .map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
 });
-const falha = t => { $("#erro").hidden = !t; $("#erro").textContent = t || ""; };
-const pede = p => api(p).then(() => falha(), e => falha(e.message));
+const falha = t => avisaErro(t);
+const pede = p => api(p).then(() => avisaErro("", true), e => avisaErro(e.message, true));
 const bot = (t, p) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => pede(p); $("#botoes").append(b); };
 let prontos = false;
 function mostra(id, texto, classe) { const e = $("#" + id); e.className = "sinal " + (classe || ""); $("b", e).textContent = texto; }
