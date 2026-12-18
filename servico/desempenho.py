@@ -76,7 +76,7 @@ class Desempenho:
             return False
         primeira, self.turbo = self.turbo is None, ligado
         with self.trava:
-            self.quer = (self.perfis[ligado], primeira and not ligado, primeira)
+            self.quer = (self.perfis[ligado], primeira and not ligado, primeira, ligado)
             if not self.trabalhando:
                 self.trabalhando = True
                 threading.Thread(target=self._aplica, daemon=True, name="desempenho").start()
@@ -100,7 +100,7 @@ class Desempenho:
                 if not pedido:
                     self.trabalhando = False
                     return
-            perfil, ao_entrar, calado = pedido
+            perfil, ao_entrar, calado, ligado = pedido      # 'ligado' do pedido: o botão pode já ter mudado de novo
             self.lido_em = 0.0
             agora = self.perfil()
             # ao entrar com o botão solto, o modo econômico escolhido no menu de energia continua
@@ -111,7 +111,7 @@ class Desempenho:
                 self.lido_em = 0.0
                 pronto = pronto or self.perfil() == perfil      # computador engasgado: a resposta atrasa, mas a troca vale
                 if pronto:
-                    self.avisar(f"Turbo {'ligado' if self.turbo else 'desligado'}: desempenho {PERFIS[perfil]}")
+                    self.avisar(f"Turbo {'ligado' if ligado else 'desligado'}: desempenho {PERFIS[perfil]}")
             if pronto and not calado:         # ao ligar o computador, sem aviso: só quando o botão é apertado
                 self._mostra(*NOTIFICA[perfil], f"power-profile-{perfil}-symbolic")
             falhas = 0 if pronto else falhas + 1

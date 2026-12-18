@@ -17,8 +17,20 @@ case ${1:-} in
   *) echo "Opção desconhecida: $1 (use --compilar ou --restaurar)" >&2; exit 1 ;;
 esac
 
-PORTA="$(cd servico && "$PY" -c 'import display; print((display.portas_possiveis() or [""])[0])')"
-[[ -n $PORTA ]] || { echo "Nenhum Arduino encontrado. Confira o cabo USB (alguns cabos só carregam)." >&2; exit 1; }
+# a porta do config.toml, se houver; senão, a única placa possível. Com várias, pergunta: gravar na errada apagaria o programa dela
+PORTAS="$(cd servico && "$PY" -c '
+import tomllib, display
+from pathlib import Path
+try: fixa = tomllib.loads(Path("../config.toml").read_text()).get("porta", "")
+except (OSError, ValueError): fixa = ""
+print(fixa or "\n".join(display.portas_possiveis()))')"
+[[ -n $PORTAS ]] || { echo "Nenhum Arduino encontrado. Confira o cabo USB (alguns cabos só carregam)." >&2; exit 1; }
+if [[ $PORTAS == *$'\n'* ]]; then
+  echo "Há mais de uma placa na USB: ${PORTAS//$'\n'/ }" >&2
+  echo "Escreva a do display em config.toml, por exemplo: porta = \"${PORTAS%%$'\n'*}\"" >&2
+  exit 1
+fi
+PORTA=$PORTAS
 [[ -w $PORTA ]] || { echo "Sem permissão em $PORTA. Rode: sudo usermod -aG $(stat -c %G "$PORTA") \$USER   e entre de novo na sessão." >&2; exit 1; }
 
 if [[ -z ${1:-} ]]; then gera; fi      # compila antes de parar o serviço: um erro aqui não interrompe nada

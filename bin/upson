@@ -56,6 +56,10 @@ class SemServico(Exception):
     pass
 
 
+class Demorou(Exception):
+    pass
+
+
 def api(pedido=None):
     req = urllib.request.Request(URL + ("/api/acao" if pedido else "/api/estado"), headers={"X-Upson": "1"},
                                  data=json.dumps(pedido).encode() if pedido else None)
@@ -68,7 +72,11 @@ def api(pedido=None):
         except ValueError:
             msg = str(e)
         sys.exit("upson: " + msg)
+    except TimeoutError as e:
+        raise Demorou from e
     except OSError as e:
+        if isinstance(getattr(e, "reason", None), TimeoutError):
+            raise Demorou from e
         raise SemServico from e
 
 
@@ -76,7 +84,7 @@ def tenta(pedido):
     """Para 'rodar': o comando do usuário nunca pode falhar por causa do display."""
     try:
         api(pedido)
-    except (SemServico, SystemExit):
+    except (SemServico, Demorou, SystemExit):
         pass
 
 
@@ -176,7 +184,9 @@ def rodar(cmd):
     if thread.is_alive():
         avisos.put(None)
         thread.join(2)
-    tenta({"acao": "auto"} if codigo == 130 else {"acao": "falhou" if codigo else "concluir"})     # 130: Ctrl+C
+    # Ctrl+C: 130 pelo shell, ou -2 (morto pelo SIGINT) quando o comando roda no nosso terminal
+    interrompido = codigo in (130, -signal.SIGINT)
+    tenta({"acao": "auto"} if interrompido else {"acao": "falhou" if codigo else "concluir"})
     return codigo if codigo >= 0 else 128 - codigo
 
 
@@ -312,3 +322,5 @@ if __name__ == "__main__":
         sys.exit(principal(sys.argv[1:]))
     except SemServico:
         sys.exit("upson: o serviço não está rodando. Inicie com: systemctl --user start upson")
+    except Demorou:
+        sys.exit("upson: o serviço demorou para responder (o Arduino pode estar reconectando). Tente de novo em alguns segundos")

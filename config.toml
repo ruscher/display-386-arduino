@@ -26,6 +26,7 @@ repetir_minutos = 30     # enquanto o problema continuar, avisa de novo (falhas 
 critica = 90             # a partir de tantos °C é falha grave, código F1 (0 = nunca)
 disco_alerta = 90        # % de uso do disco para avisar; lotado (98%) é falha grave
 ignorar_servicos = []    # serviços que falham e não importam, ex.: ["nmb"]
+ignorar_programas = []   # programas que podem fechar sozinhos sem aviso (A3), ex.: ["wlmaker_test"]
 
 [detectar]
 barras_de_progresso = true   # barras dentro das janelas (GTK/Qt)

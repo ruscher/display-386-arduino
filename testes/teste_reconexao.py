@@ -70,6 +70,15 @@ try:
     assert d.comando("N 3") is None, "sem placa não pode travar"
     m, e = placa(); time.sleep(3.2)
     assert d.comando("N 4") == "OK" and d.conexoes == base + 2, msgs
+    # o painel não espera para sempre quando outro comando segura a placa
+    segura, solta = threading.Event(), threading.Event()
+    def ocupa():
+        with d.trava: segura.set(); solta.wait(10)
+    threading.Thread(target=ocupa, daemon=True).start(); segura.wait(5); t0 = time.time()
+    try: assert d.sensores(espera=0.3) is None and d.comando("N 6", espera=0.3) is None and time.time() - t0 < 1.5
+    finally: solta.set()
+    time.sleep(.1)
+    assert d.comando("N 7", espera=0.3) == "OK", msgs
     # o cabo arrancado de verdade gera termios.error, que não é OSError
     import termios
     def arrancado(*_): raise termios.error(5, "Input/output error")

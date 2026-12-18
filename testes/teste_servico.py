@@ -335,6 +335,9 @@ try:
     (T / "negativo.toml").write_text("dormir_minutos = -5\nocioso_minutos = 1.5\n[diagnostico]\nrepetir_minutos = -1\n")
     neg = upsond.ler_config(T / "negativo.toml")      # -5 deixava o display sempre dormindo
     confere("tempo negativo no config.toml é ignorado", (neg["dormir_minutos"], neg["ocioso_minutos"], neg["diagnostico"]["repetir_minutos"]) == (30, 1.5, 30), neg)
+    (T / "ruim.toml").write_text('porta_http = 80\n[diagnostico]\nignorar_programas = ["ok", 3]\n')
+    ruim = upsond.ler_config(T / "ruim.toml")      # porta privilegiada e lista com número: ficam os padrões
+    confere("porta_http fora de 1024-65535 e lista com item errado são ignoradas", (ruim["porta_http"], ruim["diagnostico"]["ignorar_programas"]) == (8188, []), ruim)
     confere("nenhum erro no registro", "Traceback" not in (T / "log").read_text() and "Erro inesperado" not in (T / "log").read_text(), (T / "log").read_text())
 finally:
     if "srv" in globals() and srv.poll() is None:

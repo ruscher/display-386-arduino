@@ -33,7 +33,7 @@ Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a po
 |---|---|
 | `./instalar.sh` | Instala tudo nesta pasta, grava o Arduino e liga o serviço. Rode de novo se mudar a pasta de lugar |
 | `./instalar.sh --desinstalar` | Remove o serviço e o comando `upson` |
-| `./gravar-arduino.sh` | Grava de novo, depois de mudar animações ou músicas |
+| `./gravar-arduino.sh` | Grava de novo, depois de mudar animações ou músicas. Com mais de uma placa na USB, diga qual em `porta` no `config.toml` |
 | `./gravar-arduino.sh --compilar` | Só confere se compila, sem o Arduino ligado |
 | `./gravar-arduino.sh --restaurar` | Devolve o programa que estava no Arduino (tocador de melodias) |
 | `./corrigir-samba.sh` | Conserta o alerta A4 do `nmb` (Samba) quando a internet vem do celular; `--desfazer` volta atrás. Pede a senha |
@@ -49,7 +49,7 @@ Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a po
 | `firmware/upson188/` | Programa do Arduino (protocolo descrito no começo do arquivo) |
 | `musicas.txt` | **As músicas** (RTTTL): do botão turbo, de tarefa concluída e do processador quente |
 | `tutorial/` | Páginas de montagem, calibração e simulador |
-| `config.toml` | Brilho, tempos, alerta de temperatura e o que detectar (cada reação pode ser desligada) |
+| `config.toml` | Brilho, tempos, alerta de temperatura e o que detectar (cada reação pode ser desligada). Programa que fecha sozinho de propósito e dá alerta A3 à toa? Ponha em `ignorar_programas` |
 | `testes/` | Veja abaixo |
 | `images/` | Fotos usadas no tutorial |
 | `ferramentas/` | Compilador e bibliotecas (baixados pelo `instalar.sh`, fora do git) |

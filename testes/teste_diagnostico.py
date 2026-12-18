@@ -46,6 +46,11 @@ for linha, esp, det in (
     s = nova(); s.linha_do_nucleo(linha); l = s.lista()
     confere(f"kernel: {linha[:48]}", (not l) if esp is None else (len(l) == 1 and l[0]["nome"] == esp and l[0]["detalhe"] == det), l)
 
+for prog in ("gfxtest", "glxtest", "vulkantest"):      # sondas do Firefox: fecham sozinhas de propósito
+    s = nova(); s.linha_do_nucleo(f"{prog}[77]: segfault at 0 ip 1 sp 2 error 4 in libGL.so"); confere(f"kernel: sonda {prog} não conta", not s.lista(), s.lista())
+s = nova(ignorar_programas=["wlmaker_test"]); s.linha_do_nucleo("Process 9 (wlmaker_test) of user 1000 dumped core."); s.linha_do_nucleo("Process 10 (gimp) of user 1000 dumped core.")
+confere("ignorar_programas: só o programa da lista fica de fora", [x["detalhe"] for x in s.lista()] == ["gimp"], s.lista())
+
 # ---- memória: três leituras ruins seguidas, e só passa quando melhora de verdade
 s = nova(); memoria(500, 900); s.verificar(); confere("memória boa", "memoria" not in nomes(s))
 memoria(80, 50); s.verificar(); s.verificar(); confere("memória: um pico não conta", "memoria" not in nomes(s)); s.verificar(); confere("memória cheia", "memoria" in nomes(s))

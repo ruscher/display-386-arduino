@@ -18,9 +18,17 @@ ETAPAS = ("início", "comando recebido", "botão turbo", "música", "sensores", 
 USB_CONHECIDOS = {0x2341: 3, 0x2A03: 3, 0x1A86: 2, 0x10C4: 1, 0x0403: 1}
 
 
-def portas_possiveis():
-    lista = [(USB_CONHECIDOS[p.vid], p.device) for p in list_ports.comports() if p.vid in USB_CONHECIDOS]
-    return [d for _, d in sorted(lista, reverse=True)]
+def portas_possiveis(serie=None):
+    """Portas que podem ser o Arduino, as mais prováveis antes. Com 'serie' (o número de série da placa que já respondeu)
+    e ela ligada, só ela: abrir a porta reinicia a placa, e outro Arduino ou impressora ligados não têm nada com isso."""
+    lista = [(USB_CONHECIDOS[p.vid], p.device, p.serial_number or "") for p in list_ports.comports() if p.vid in USB_CONHECIDOS]
+    if serie and any(s == serie for *_, s in lista):
+        return [d for _, d, s in lista if s == serie]
+    return [d for _, d, _ in sorted(lista, reverse=True)]
+
+
+def numero_de_serie(porta):
+    return next((p.serial_number for p in list_ports.comports() if p.device == porta and p.serial_number), None)
 
 
 class Display:
@@ -41,6 +49,7 @@ class Display:
         self.conectado = False
         self.partidas = None        # quantas vezes a placa já ligou, na última conta
         self.viu_inicio = False     # a placa anunciou que acabou de ligar enquanto a chamávamos
+        self.serie = None           # número de série da placa que respondeu como UPSON
 
     def _fecha_porta(self):
         self.conectado = False
@@ -67,7 +76,8 @@ class Display:
         fim, self.viu_inicio = time.monotonic() + segundos, False
         while time.monotonic() < fim:
             self.serial.write(b"\n" * 24 + b"?\n")
-            while l := self._linha():
+            # o prazo vale também aqui dentro: outro aparelho na USB (GPS, impressora 3D) pode falar sem parar
+            while time.monotonic() < fim and (l := self._linha()):
                 if l.startswith(NOME):
                     if "calibrado=" in l:
                         return l
@@ -95,7 +105,7 @@ class Display:
                 return True
             if time.monotonic() < self.proxima_tentativa:
                 return False
-            candidatas = [self.porta_fixa] if self.porta_fixa else portas_possiveis()
+            candidatas = [self.porta_fixa] if self.porta_fixa else portas_possiveis(self.serie)
             if not candidatas:
                 self._falhou("nenhuma placa encontrada na USB")
                 return False
@@ -112,6 +122,7 @@ class Display:
                         versao = (r.split() + ["?"])[2]
                         if versao.split(".")[0] == str(FIRMWARE):
                             self.porta, self.versao, self.ultimo_erro = porta, versao, ""
+                            self.serie = numero_de_serie(porta) or self.serie
                             self.conexoes += 1
                             self.conectado = True
                             self.avisar(f"Arduino: conectado em {porta} (firmware {versao})")
@@ -172,12 +183,15 @@ class Display:
             if l or time.monotonic() >= fim:
                 return l
 
-    def comando(self, texto, repetir=True):
+    def comando(self, texto, repetir=True, espera=None):
         """Envia uma linha e devolve a resposta, ou None se a placa não estiver disponível.
 
         Na USB uma linha pode se perder (ruído, computador ocupado). Isso não é uma placa travada: confirmamos que ela
         está viva e repetimos. Só reiniciamos o Arduino se ele continuar mudo."""
-        with self.trava:
+        # espera: segundos que aceita aguardar a porta (o painel não fica preso enquanto a placa reconecta)
+        if not self.trava.acquire(timeout=-1 if espera is None else espera):
+            return None
+        try:
             if not self.conectar():
                 return None
             try:
@@ -215,20 +229,22 @@ class Display:
                 return None
             self._falhou("parou de responder, mesmo depois de reiniciar")
             return None
+        finally:
+            self.trava.release()
 
     def animar(self, nome, vezes=0):
         return self.comando(f"A {animacoes.NOMES.index(nome)} {vezes}")
 
-    def _campos(self, comando):
+    def _campos(self, comando, espera=None):
         """Resposta 'OK a=1 b=2' como dicionário, ou None."""
-        r = self.comando(comando)
+        r = self.comando(comando, espera=espera)
         if not r or not r.startswith("OK"):
             return None
         return dict(p.split("=", 1) for p in r.split()[1:] if "=" in p)
 
-    def sensores(self):
+    def sensores(self, espera=None):
         """Turbo, música, speaker e se as barrinhas estão mesmo sendo acionadas."""
-        c = self._campos("U")
+        c = self._campos("U", espera)
         if not c or "em5v" not in c:
             return None
         musica = int(c["musica"])
@@ -247,9 +263,9 @@ class Display:
                 "onde": ETAPAS[onde] if onde < len(ETAPAS) else str(onde), "comando": chr(comando) if comando else "",
                 "usb": int(c["usb"]), "usb_min": int(c["usbmin"]), "reinicios": self.reinicios, "perdidas": self.perdidas}
 
-    def prova(self):
+    def prova(self, espera=None):
         """Ponta de prova: 'nada', 'barrinha' ou 'energia'."""
-        c = self._campos("D")
+        c = self._campos("D", espera)
         if not c or c.get("prova") != "1":
             return None
         return {"toca": ("nada", "barrinha", "energia")[int(c["toca"])], "volts": int(c["mv"]) / 1000}
@@ -282,8 +298,8 @@ class Display:
                 fios[p] = "comum" if outros else "solto" if mv or resistores else "incerto"
         return fios
 
-    def config(self):
-        c = self._campos("Q")
+    def config(self, espera=None):
+        c = self._campos("Q", espera)
         if not c or "pinos" not in c:
             return None
         return {"anodo": c["anodo"] == "1", "resistores": c["resistores"] == "1", "calibrado": c["calibrado"] == "1",

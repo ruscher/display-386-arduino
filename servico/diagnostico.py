@@ -70,6 +70,8 @@ MOTIVOS = {"timeout": "demorou demais para ligar ou desligar", "exit-code": "ter
            "core-dump": "travou e fechou", "watchdog": "parou de responder", "start-limit-hit": "falhou várias vezes seguidas",
            "oom-kill": "faltou memória", "resources": "faltou um recurso do sistema", "dependency": "outro serviço de que ele precisa falhou"}
 EVENTO_DURA = 600          # segundos em que um acontecimento (programa que fechou, erro do disco) continua na lista
+# testam a placa de vídeo quebrando de propósito num processo à parte: o navegador continua bem
+SONDAS = {"gfxtest", "glxtest", "vaapitest", "vulkantest"}
 
 
 class Saude:
@@ -81,6 +83,7 @@ class Saude:
         self.a = ajustes
         self.proc, self.hwmon, self.cpu, self.blocos = Path(proc), Path(hwmon), Path(cpu), Path(blocos)
         self.trava = threading.Lock()
+        self.verificando = threading.Lock()      # o painel pode pedir uma verificação enquanto a thread faz a dela
         self.ativos = {}           # nome -> dict(desde, detalhe, ate, anunciado)
         self.calados = set()       # silenciados até o problema passar
         self.historico = deque(maxlen=50)
@@ -100,8 +103,9 @@ class Saude:
         agora = time.monotonic()
         with self.trava:
             x = self.ativos.get(nome)
-            if not x:
-                x = self.ativos[nome] = {"desde": time.time(), "anunciado": None, "outro": False}
+            if not x:      # já completo: outra thread lê sem a trava
+                x = self.ativos[nome] = {"desde": time.time(), "anunciado": None, "outro": False, "detalhe": detalhe,
+                                         "ate": agora + dura if dura else None}
                 self.registrar(nome, detalhe)
             elif dura and detalhe != x["detalhe"]:
                 x["outro"] = True              # outro acontecimento do mesmo tipo
@@ -170,11 +174,12 @@ class Saude:
 
     # ------------------------------------------------------------ medidas
     def verificar(self):
-        for medida in (self._memoria, self._discos, self._ventoinhas, self._freada, self._servicos):
-            try:
-                medida()
-            except (OSError, ValueError, KeyError, IndexError):      # um arquivo que falta não impede as outras
-                continue
+        with self.verificando:
+            for medida in (self._memoria, self._discos, self._ventoinhas, self._freada, self._servicos):
+                try:
+                    medida()
+                except (OSError, ValueError, KeyError, IndexError, AttributeError, TypeError):   # um arquivo que falta não impede as outras
+                    continue
 
     def _memoria(self):
         m = {l.split(":")[0]: int(l.split()[1]) for l in (self.proc / "meminfo").read_text().splitlines() if ":" in l}
@@ -260,6 +265,8 @@ class Saude:
             achado = next((v for v in m.groupdict().values() if v), "")
             if nome == "disco_defeito" and not self._disco_fixo(achado):
                 return                         # um pendrive tirado sem desmontar também dá erro
+            if nome == "programa" and achado.strip() in SONDAS | set(self.a.get("ignorar_programas", ())):
+                return
             self.marcar(nome, achado, EVENTO_DURA)
             return
 

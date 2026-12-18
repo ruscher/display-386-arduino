@@ -33,7 +33,7 @@ PADRAO = {
         "usb": True, "rede": True, "tela_bloqueada": True, "hora_cheia": True, "jogos_extras": [],
         "pastas_de_download": ["~/Downloads"], "ignorar_programas": [], "ignorar_janelas": []},
     "diagnostico": {"ligado": True, "bipes": True, "autoteste": True, "repetir_minutos": 30, "critica": 90, "disco_alerta": 90,
-                    "ignorar_servicos": []},
+                    "ignorar_servicos": [], "ignorar_programas": []},
     "turbo": {"desempenho": True, "perfil_ligado": "performance", "perfil_desligado": "balanced", "notificar": True},
 }
 
@@ -91,6 +91,10 @@ def ler_config(caminho=RAIZ / "config.toml"):
             minutos = k.endswith("_minutos")
             if minutos and type(v) in (int, float) and v < 0:
                 avisar(f"config.toml: ignorei '{k}' (tempo negativo; use 0 para desligar)")
+            elif k in destino and isinstance(v, list) and not all(isinstance(x, str) for x in v):
+                avisar(f"config.toml: ignorei '{k}' (a lista deve ter só textos entre aspas)")
+            elif k == "porta_http" and type(v) is int and not 1024 <= v <= 65535:
+                avisar(f"config.toml: ignorei 'porta_http' ({v}; use de 1024 a 65535)")
             elif k in destino and (type(v) is type(destino[k]) or minutos and type(v) is float):
                 destino[k] = v
             else:
@@ -386,6 +390,8 @@ class Cerebro:
     def _toca(self, evento):
         """Toca a música do evento, se houver uma no musicas.txt. Fica quieto se o microfone estiver em uso."""
         nome = self.eventos.get(evento)
+        if self.despedida or time.monotonic() < self.calibrando_ate:
+            return False                       # nada por cima do "Bye" nem da calibração
         if any(t.bipes for t, _ in self.fila[:1]):
             return False                       # não atropela os bipes de um problema: quem conta precisa ouvir todos
         if nome and nome in self.musicas and not (self.som and self.som.microfone):
@@ -563,7 +569,8 @@ class Cerebro:
             self._atualiza_auto(lido)
         if agora >= self.calibrando_ate:
             volume = self.som.volume_novo() if self.som and self.cfg["detectar"]["volume"] else None
-            if volume is not None and (not self.fila or self.fila[0][0].estado == "volume"):
+            fila = self.fila                   # as outras threads trocam a fila inteira: uma leitura só
+            if volume is not None and (not fila or fila[0][0].estado == "volume"):
                 self.mostrar([(Tela("volume", anim="mudo"), animacoes.duracao("mudo")) if volume < 0
                               else (Tela("volume", numero=volume), 2)])
         self.detectou_em = time.monotonic()
@@ -619,11 +626,12 @@ class Cerebro:
     # ------------------------------------------------------------ painel e comando 'upson'
     def estado(self):
         calibrando = time.monotonic() < self.calibrando_ate
-        c = self.display.config() if self.display.conectado else None
-        s = self.display.sensores() if self.display.conectado else None
+        # no máximo 2 s pela porta: se a placa está reconectando, o painel mostra o resto
+        c = self.display.config(espera=2) if self.display.conectado else None
+        s = self.display.sensores(espera=2) if self.display.conectado else None
         if s and s["musica"] is not None:
             s["musica"] = self.musicas[s["musica"]] if s["musica"] < len(self.musicas) else "bipes"
-        prova = self.display.prova() if calibrando and self.display.conectado else None
+        prova = self.display.prova(espera=2) if calibrando and self.display.conectado else None
         return {**self.mostrando, "temperatura": self.temp, "prova": prova, "sensores": s, "musicas": self.musicas,
                 "atividade": self.atividade, "manual": bool(self.manual), "calibrando": calibrando,
                 "conectado": self.display.conectado, "porta": self.display.porta, "erro": self.display.ultimo_erro,
@@ -793,6 +801,7 @@ class Pagina(SimpleHTTPRequestHandler):
     """Entrega o tutorial e a API, só para este computador."""
     cerebro = None
     hosts = ()
+    timeout = 10               # um pedido que não chega inteiro não prende uma thread para sempre
 
     def log_message(self, *a):
         pass
@@ -817,14 +826,25 @@ class Pagina(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(corpo)
+        if self.command != "HEAD":
+            self.wfile.write(corpo)
+
+    def _api(self, f):
+        """Responde com o resultado de f(); um imprevisto vira um erro 500 explicado, e não uma conexão cortada."""
+        try:
+            self._json(200, f())
+        except ValueError as e:
+            self._json(400, {"ok": False, "erro": str(e)})
+        except Exception as e:
+            avisar(f"Erro inesperado no painel: {type(e).__name__}: {e}")
+            self._json(500, {"ok": False, "erro": f"erro inesperado no serviço ({type(e).__name__}); veja: journalctl --user -u upson"})
 
     def do_GET(self):
         if not self._permitido():
             return
         caminho = urlsplit(self.path).path
         if caminho == "/api/estado":
-            return self._json(200, self.cerebro.estado())
+            return self._api(self.cerebro.estado)
         if caminho == "/":
             self.send_response(302)
             self.send_header("Location", "/tutorial/index.html")
@@ -847,16 +867,18 @@ class Pagina(SimpleHTTPRequestHandler):
             return
         if self.path != "/api/acao" or self.headers.get("X-Upson") != "1":
             return self.send_error(403)
-        try:
+        def executa():
             n = int(self.headers.get("Content-Length", 0))
             if not 0 < n <= 4096:
                 raise ValueError("pedido vazio ou grande demais")
             pedido = json.loads(self.rfile.read(n))
             if not isinstance(pedido, dict):
                 raise ValueError("esperava um objeto JSON")
-            self._json(200, {"ok": True, **self.cerebro.acao(pedido)})
-        except ValueError as e:
-            self._json(400, {"ok": False, "erro": str(e)})
+            return {"ok": True, **self.cerebro.acao(pedido)}
+        try:
+            self._api(executa)
+        except TimeoutError:                   # o pedido não chegou inteiro
+            self.close_connection = True
 
 
 def main():
