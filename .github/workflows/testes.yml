@@ -30,7 +30,7 @@ jobs:
           echo "$CLI_SHA  cli.tgz" | sha256sum -c
           mkdir -p "$RUNNER_TEMP/bin" && tar -xzf cli.tgz -C "$RUNNER_TEMP/bin" arduino-cli && rm cli.tgz
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ~/.arduino15
           key: arduino-${{ env.NUCLEO }}
