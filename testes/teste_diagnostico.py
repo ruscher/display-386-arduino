@@ -63,7 +63,9 @@ for livre, flag, esp in ((50000, 0, set()), (8000, 0, {"disco_quase"}), (1000, 0
 confere("o disco de verdade é lido", (s.verificar() or True) and "disco_protegido" not in nomes(s), s.lista())
 
 # ---- ventoinha, calor e freada do processador
-escreve("cpu/cpu0/thermal_throttle/package_throttle_count", 7); s = nova(); escreve("hwmon/hwmon0/fan1_input", 1200); escreve("hwmon/hwmon0/fan2_input", 0); [s.verificar() for _ in range(4)]; confere("conector de ventoinha vazio não conta", "ventoinha" not in nomes(s))
+escreve("cpu/cpu0/thermal_throttle/package_throttle_count", 7); s = nova()
+s.PASTAS, s.servicos_em = (), float("inf")      # só ventoinha e calor: o disco e os serviços deste computador não entram
+escreve("hwmon/hwmon0/fan1_input", 1200); escreve("hwmon/hwmon0/fan2_input", 0); [s.verificar() for _ in range(4)]; confere("conector de ventoinha vazio não conta", "ventoinha" not in nomes(s))
 escreve("hwmon/hwmon0/fan1_input", 0); [s.verificar() for _ in range(3)]; confere("ventoinha parada", s.lista()[0]["nome"] == "ventoinha" and s.lista()[0]["detalhe"] == "fan1", s.lista())
 escreve("hwmon/hwmon0/fan1_input", 900); s.verificar(); confere("ventoinha voltou", not nomes(s))
 [s.temperatura(g) for g in (92, 92)]; confere("calor: um pico não conta", not nomes(s)); s.temperatura(92); confere("temperatura crítica", nomes(s) == {"temperatura_critica"})

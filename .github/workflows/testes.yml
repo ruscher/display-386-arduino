@@ -35,6 +35,7 @@ jobs:
           path: ~/.arduino15
           key: arduino-${{ env.NUCLEO }}
       - run: arduino-cli core update-index && arduino-cli core install "$NUCLEO"
+      - run: pip install pyserial==3.5        # o gerador do simulador importa os códigos do diagnóstico
       - name: Gera animações e músicas (devem ser iguais às do repositório)
         run: |
           python servico/animacoes.py
