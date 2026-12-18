@@ -295,8 +295,8 @@ def duracao(nome, vezes=1):
 
 def confere():
     """Limites do firmware; melhor falhar aqui do que no Arduino."""
-    if len(OCIOSO) > 32:
-        raise ValueError("OCIOSO aceita até 32 itens")
+    if not 2 <= len(OCIOSO) <= 32:
+        raise ValueError("OCIOSO precisa de 2 a 32 itens")
     for nome, (t, fs) in ANIMACOES.items():
         if not 0 < len(fs) < 256 or t not in (SECO, SUAVE, RASTRO):
             raise ValueError(f"animação inválida: {nome}")

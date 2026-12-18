@@ -49,7 +49,7 @@
 #include "animacoes.h"
 #include "musicas.h"
 
-#define VERSAO "4.2"
+#define VERSAO "4.3"
 const uint8_t SEGMENTOS = 15, SEG_UM = 14;
 const uint8_t SEM_PINO = 255;
 const uint8_t PINO_MIN = 2, PINO_MAX = 19;        // D2..D13 e A0..A5 (D0/D1 sao da USB)
@@ -197,9 +197,10 @@ uint16_t tensaoSolta(uint8_t pino) {
   return (uint32_t)soma * 5000 / 4092;
 }
 
-// Com 3,3 V as barrinhas deixam ~1,8 V nos pinos; com 5 V, ~3,5 V.
+// Com 3,3 V as barrinhas deixam ~1,8 V nos pinos; com 5 V, ~3,5 V. So se mede com as barrinhas desligadas.
 bool displayEm5V() {
   if (cfg.resistores) return false;               // com resistores, 5 V e o certo
+  if (saidas) return em5V;                        // acesas, os pinos sao da interrupcao: a medida sairia errada
   uint8_t altos = 0;
   for (uint8_t p = A0; p <= A4; p++) if (tensaoSolta(p) > 2600) altos++;
   return altos >= 2;
@@ -295,6 +296,7 @@ void desenha() {
     planos[prox][b].c = novo[b].c & usados.c;
     planos[prox][b].d = novo[b].d & usados.d;
   }
+  asm volatile("" ::: "memory");   // o quadro inteiro escrito antes de a interrupcao poder pega-lo
   pedido = prox;
 }
 
@@ -340,6 +342,7 @@ uint8_t tempPc = 0;
 uint32_t tempEm = 0;
 bool temTemp = false;
 
+static_assert(TOTAL_OCIOSO >= 2 && TOTAL_OCIOSO <= 32, "o show precisa de 2 a 32 itens (um bit de jaPassou cada)");
 void proximoDoShow() {
   faseTemp = 0;
   if (temTemp && ++contaShow >= 4) {
@@ -604,14 +607,15 @@ bool sobreposta(uint16_t& m, uint8_t& r) {
 
 // ---------------------------------------------------------------- ponta de prova (A0)
 /* Para achar as barrinhas na placa. Antes de puxar corrente, mede: se o pino tocado for a propria alimentacao,
-   nao aciona, porque seria um curto. Repete a medida a cada 15 ms. */
+   nao aciona, porque seria um curto. Mede de novo a cada 2 ms: se a ponta escorregar de uma barrinha para a
+   alimentacao, o curto dura no maximo ~1 ms (com 15 ms, eram 130 mA por tempo demais para um pino de 40). */
 enum : uint8_t { PROVA_NADA, PROVA_BARRINHA, PROVA_ENERGIA };
 uint8_t provaToca = PROVA_NADA;
 uint16_t provaMv = 0;
 
 void avancaProva(uint32_t t) {
   static uint32_t ultima = 0;
-  if (!prova || t - ultima < 15) return;
+  if (!prova || t - ultima < 2) return;
   ultima = t;
   provaMv = tensaoSolta(A0);
   provaToca = provaMv < 1000 ? PROVA_NADA : provaMv > (cfg.resistores ? 4200 : 2600) ? PROVA_ENERGIA : PROVA_BARRINHA;
@@ -659,6 +663,9 @@ bool leInt(char*& p, long minimo, long maximo, long& v) {
   return true;
 }
 
+// Sobrou algo depois dos argumentos? ("B 5 9" e "N 5 lixo" sao erros, e nao "B 5" e "N 5")
+bool sobra(const char* p) { while (*p == ' ') p++; return *p; }
+
 void ok() { Serial.println(F("OK")); }
 void erro() { Serial.println(F("ERR argumento")); }
 void erro5V() { Serial.println(F("ERR display no 5V: passe o fio vermelho para o 3.3V")); }
@@ -698,8 +705,8 @@ void medePinos() {
      acionado  em 0 V, com a barrinha acesa por um instante: perto de zero se ha resistor
    A0 a A4 respondem em mV; os digitais, so 0 ou 1. No fim, os grupos de pinos unidos entre si. */
 void confereFios() {
+  desliga();                       // antes de medir: aceso, A0-A4 sao da interrupcao do brilho e leriam 5 V
   if (displayEm5V()) { em5V = true; return erro5V(); }
-  desliga();
   Serial.print(F("OK"));
   for (uint8_t p = PINO_MIN; p <= A4; p++) {
     if (!pinoDeSegmento(p)) continue;
@@ -749,19 +756,19 @@ void executa() {
       campo(F("OK UPSON188 " VERSAO " calibrado="), cfg.calibrado); Serial.println();
       break;
     case 'A':
-      if (!leInt(p, 0, TOTAL_ANIMACOES - 1, a) || (*p && !leInt(p, 0, 255, b))) return erro();
+      if (!leInt(p, 0, TOTAL_ANIMACOES - 1, a) || (*p && !leInt(p, 0, 255, b)) || sobra(p)) return erro();
       saiDoTeste(); modo = ANIMACAO; comecaAnimacao(a, b); ok();
       break;
     case 'I': saiDoTeste(); entraShow(); ok(); break;
     case 'F':
-      if (!leInt(p, 0, TOTAL_ANIMACOES - 1, a)) return erro();
+      if (!leInt(p, 0, TOTAL_ANIMACOES - 1, a) || sobra(p)) return erro();
       saiDoTeste(); tocaMusica(SEM_MUSICA);
       modo = ANIMACAO; comecaAnimacao(a, 1); adeus = true; ok();
       break;
     case 'Y': {
       if (!*p) { saiDoTeste(); modo = SOM; somEm = 0; comecaAnimacao(ANIM_EQUALIZADOR, 0); ok(); break; }
       long c = 0;
-      if (!leInt(p, 0, 4, a) || !leInt(p, 0, 4, b) || (*p && !leInt(p, 0, 1, c))) return erro();
+      if (!leInt(p, 0, 4, a) || !leInt(p, 0, 4, b) || (*p && !leInt(p, 0, 1, c)) || sobra(p)) return erro();
       if (modo == SOM && !pinoTeste && !prova) {                   // atrasada, depois de outro pedido: ignora
         alvo = pgm_read_byte(&VU[a]) | (uint16_t)pgm_read_byte(&VU[b]) << 7 | (uint16_t)c << SEG_UM;
         transicao = SUAVE; somEm = millis() | 1;
@@ -771,19 +778,19 @@ void executa() {
     }
     case 'P':
       b = ANIM_PINGUE;
-      if (!leInt(p, 0, 100, a) || (*p && !leInt(p, 0, TOTAL_ANIMACOES - 1, b))) return erro();
+      if (!leInt(p, 0, 100, a) || (*p && !leInt(p, 0, TOTAL_ANIMACOES - 1, b)) || sobra(p)) return erro();
       saiDoTeste(); mostraNumero(PROGRESSO, a, b, b == ANIM_PINGUE ? 3 : 1, false); ok();
       break;
     case 'K':
     case 'H':
-      if (!leInt(p, 0, 199, a) || (*p && !leInt(p, 0, 1, b))) return erro();
+      if (!leInt(p, 0, 199, a) || (*p && !leInt(p, 0, 1, b)) || sobra(p)) return erro();
       tempPc = a; tempEm = millis(); temTemp = true;
       if (linha[0] == 'K') { saiDoTeste(); mostraNumero(TEMPERATURA, a, b ? ANIM_QUENTE : ANIM_GRAUS, b ? 2 : 1, b); }
       ok();
       break;
     case 'N':
       if (!*p) a = -1;
-      else if (!leInt(p, 0, 199, a)) return erro();
+      else if (!leInt(p, 0, 199, a) || sobra(p)) return erro();
       saiDoTeste(); modo = FIXO; transicao = SUAVE; alvo = a < 0 ? 0 : mascaraNumero(a); ok();
       break;
     case 'X': {
@@ -794,11 +801,11 @@ void executa() {
       break;
     }
     case 'B':
-      if (!leInt(p, 1, 63, a)) return erro();
+      if (!leInt(p, 1, 63, a) || sobra(p)) return erro();
       cfg.brilho = a; ok();
       break;
     case 'R':
-      if (!leInt(p, 0, 1, a)) return erro();
+      if (!leInt(p, 0, 1, a) || sobra(p)) return erro();
       if (cfg.resistores != a) {
         saiDoTeste(); desliga();
         cfg.resistores = a; if (!a) cfg.anodoComum = 1;
@@ -808,13 +815,13 @@ void executa() {
       ok();
       break;
     case 'C':
-      if (!leInt(p, 0, 1, a)) return erro();
+      if (!leInt(p, 0, 1, a) || sobra(p)) return erro();
       if (!a && !cfg.resistores) { Serial.println(F("ERR catodo comum so com resistores")); return; }
       cfg.anodoComum = a; configuraPinos(); ok();
       break;
     case 'D':
       if (*p) {
-        if (!leInt(p, 0, 1, a)) return erro();
+        if (!leInt(p, 0, 1, a) || sobra(p)) return erro();
         saiDoTeste();
         if (a) { desliga(); modo = FIXO; alvo = 0; prova = true; }
         ok();
@@ -824,14 +831,14 @@ void executa() {
       break;
     case 'T':
       if (!*p) { saiDoTeste(); modo = FIXO; alvo = 0; ok(); break; }
-      if (!leInt(p, PINO_MIN, PINO_MAX, a) || !pinoDeSegmento(a)) return erro();
+      if (!leInt(p, PINO_MIN, PINO_MAX, a) || !pinoDeSegmento(a) || sobra(p)) return erro();
       if (prova) DDRC &= ~_BV(PC0);
       prova = false; pinoTeste = 0; desliga();
       if ((em5V = displayEm5V())) return erro5V();
       modo = FIXO; alvo = 0; pinoTeste = a; configuraPinos(); ok();
       break;
     case 'M':
-      if (!leInt(p, 0, SEGMENTOS - 1, a) || !leInt(p, PINO_MIN, 255, b)) return erro();
+      if (!leInt(p, 0, SEGMENTOS - 1, a) || !leInt(p, PINO_MIN, 255, b) || sobra(p)) return erro();
       if (b != SEM_PINO && !pinoDeSegmento(b)) return erro();
       cfg.pino[a] = b;
       if (!pinoTeste) configuraPinos();
@@ -845,7 +852,7 @@ void executa() {
       ok();
       break;
     case 'Z':
-      if (*p && !leInt(p, 0, 1, b)) return erro();
+      if ((*p && !leInt(p, 0, 1, b)) || sobra(p)) return erro();
       if (b) EEPROM.put(0, (uint16_t)0xFFFF);
       quer = false; em5V = false; saiDoTeste(); desliga(); configPadrao(); configuraPinos(); ok();
       break;
@@ -863,7 +870,7 @@ void executa() {
     case 'E': medePinos(); break;
     case 'L': saiDoTeste(); confereFios(); break;
     case 'O':
-      if (!leInt(p, 0, 1, a)) return erro();
+      if (!leInt(p, 0, 1, a) || sobra(p)) return erro();
       quer = a;
       if (!a) { em5V = false; desliga(); } else tentaLigar();
       if (em5V) return erro5V();
@@ -871,12 +878,12 @@ void executa() {
       break;
     case 'S':
       if (!*p) tocaMusica(SEM_MUSICA);
-      else if (!leInt(p, 0, TOTAL_MUSICAS - 1, a)) return erro();
+      else if (!leInt(p, 0, TOTAL_MUSICAS - 1, a) || sobra(p)) return erro();
       else tocaMusica(a);
       ok();
       break;
     case 'J':
-      if (!leInt(p, 0, 9, a) || !leInt(p, 0, 15, b) || *p || !(a + b)) return erro();
+      if (!leInt(p, 0, 9, a) || !leInt(p, 0, 15, b) || sobra(p) || !(a + b)) return erro();
       longos = a; curtos = b; tocaMusica(BIPES); ok();
       break;
     case '=': {
@@ -902,7 +909,7 @@ void executa() {
     }
     case '!':
       if (*p) {
-        if (!leInt(p, 8, 9, a)) return erro();
+        if (!leInt(p, 8, 9, a) || sobra(p)) return erro();
         ok(); Serial.flush();
 #ifdef __AVR__
         if (a == 8) { TIMSK0 = 0; break; }                      // para so o relogio interno
@@ -917,11 +924,11 @@ void executa() {
       usbMinMv = usbMv;
       break;
     case 'V':
-      if (!leInt(p, 0, 100, a)) return erro();
+      if (!leInt(p, 0, 100, a) || sobra(p)) return erro();
       volume = a; ok();
       break;
     case 'U':
-      if (*p) { if (!leInt(p, 0, 1, a)) return erro(); aconteceuTurbo(a); ok(); break; }
+      if (*p) { if (!leInt(p, 0, 1, a) || sobra(p)) return erro(); aconteceuTurbo(a); ok(); break; }
       campo(F("OK turbo="), turbo);
       campo(F(" musica="), musica == SEM_MUSICA ? -1 : musica); campo(F(" nota="), nota);
       campo(F(" speaker="), temSpeaker()); campo(F(" ponte="), temPonte());
@@ -992,7 +999,7 @@ void loop() {
     ultimaTentativa = t;
     if (!prova) { usbMv = tensaoUsb(); usbMinMv = min(usbMinMv, usbMv); }
     if (em5V && !pinoTeste && !prova) em5V = displayEm5V();
-    tentaLigar();
+    if (!em5V) tentaLigar();                                  // (que mede de novo: a serial so guarda 64 bytes)
   }
   if (partida && t > PARTIDA_MS) partida = false;
   if (t - ultimoComando > SEM_PC_MS && modo != SHOW && !partida && !adeus && !((modo == ANIMACAO || modo == LETREIRO) && vezes)) {

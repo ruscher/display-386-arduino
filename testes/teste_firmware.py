@@ -71,7 +71,8 @@ config = cmd("Q")
 for ruim in ("A 999", "A", "A x", "P 101", "P -1", "P 5 99", "N 200", "T 1", "T 20", "T 9", "T 10", "T 19", "M 0 9", "M 0 10",
              "M 0 19", "S 99", "U 2", "V 101", "O 2", "M 15 2", "M 0 1", "M 0 20", "B 0", "B 64", "C 2", "C 0", "Z 2", "R 2",
              "D 2", "K", "K 200", "K 40 2", "H", "X 8000", "X 1FFFF", "X zz", "F", "F 999", "Y 1", "Y 5 0", "Y 1 1 2", "J", "J 0 0", "J 10 1", "J 1 16", "J 1 2 3", "= 300 1", "= 300 1 3F", "= 300 1 3F8", "= 300 1 3FFF", "= 10 1 3F3F", "= 300 1 3g3F",
-             "= 300 1 " + "3F" * 49, "! 1", "w", "x" * 180):
+             "= 300 1 " + "3F" * 49, "! 1", "w", "x" * 180,
+             "B 5 9", "N 5 lixo", "A 3 2 7", "M 0 2 3", "V 50 1", "S 0 1", "R 1 1", "K 40 1 1", "P 5 1 1", "U 1 0", "Z 1 1"):   # nada pode sobrar
     confere("recusa " + ruim[:10], cmd(ruim).startswith("ERR"), ruim)
 confere("config intacta", cmd("Q") == config)
 for n in range(200):
@@ -256,7 +257,9 @@ if v:     # ------------------------------------------------ circuito, só no Ar
         for p in PINOS: v(f"erro {p} 0")
     v("resistor 0"); cmd("R 1"); confere("acusa a falta de resistor", set(p for p, e in d.fios().items() if e == "sem_resistor") == {14, 15, 16, 17, 18}, d.fios())
     cmd("R 0"); confere("L recusa 5V sem resistores", "3.3V" in str(d.fios()))
-    v("tensao 3.3"); cmd("O 1"); d.fios(); confere("conferir fios devolve a imagem", campos("U")["saidas"] == "1"); cmd("O 0")
+    # com o display aceso, A0 a A4 são da interrupção do brilho: o L não pode medi-los acesos nem deixá-los soltos
+    v("tensao 3.3"); cmd("O 1"); cmd("N 1"); time.sleep(0.2); d.fios(); u, e = campos("U"), cmd("E").split()[1:]
+    confere("conferir fios devolve a imagem", u["saidas"] == "1" and u["em5v"] == "0" and "-" not in e[12:17], (u, e)); cmd("O 0")
 
     # ponta de prova
     cmd("Z"); v("prova nada"); cmd("D 1"); time.sleep(0.2); confere("prova: nada", campos("D")["toca"] == "0", campos("D"))
@@ -265,6 +268,9 @@ if v:     # ------------------------------------------------ circuito, só no Ar
         confere(f"prova: barrinha {b}", campos("D")["toca"] == "1" and m["barrinhas_ma"][b] > 5 and m["pico_ma"] < LIMITE, m)
     v("prova nada"); time.sleep(0.1); v("prova energia"); time.sleep(0.1); m = medir(0.5)
     confere("prova no 3,3 V: não faz curto", campos("D")["toca"] == "2" and cmd("E").split()[1:][12] == "-", campos("D"))
+    # a ponta escorrega de uma barrinha acesa para o 3,3 V: o curto tem de acabar em menos de 2 ms (antes durava até 15)
+    v("prova 3"); time.sleep(0.2); v("medir"); v("prova energia"); time.sleep(0.3); m = v("medir")
+    confere("prova: escorregou da barrinha para o 3,3 V, curto breve", m["acima_ms"] < 2, m)
     cmd("D 0"); v("fios 1")
 
     # speaker: ponte (D10) e GND

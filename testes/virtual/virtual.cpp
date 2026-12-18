@@ -8,7 +8,7 @@
      travar            o programa para de dar voltas, ate o vigia agir
      usb MV            tensao da USB                   desligar         tira e poe a energia
      erro PINO 0|1|2   fio certo / no terra comum da placa (unido aos outros errados) / solto
-     medir             zera o pico e responde em JSON: {"pico_ma", "barrinhas_ma", "speaker_ma", "t"}         */
+     medir             zera o pico e responde em JSON: {"pico_ma", "acima_ms" (mais longo acima de 40 mA), "barrinhas_ma", "speaker_ma", "t"}         */
 #include <Arduino.h>
 #include <EEPROM.h>
 #include <avr/wdt.h>
@@ -39,6 +39,7 @@ const double R_COMUM = 39, R_PINO = 25, VF = 1.9, R_LED = 8, ICC = 5.0;
 uint64_t agora = 0;            // ciclos de 16 MHz
 bool ints = true; uint64_t prox2 = 0, prox1 = 0, ini1 = 0;
 double pico = 0, picoSom = 0, somaI[15] = {}, somaT = 0, somaSom = 0;
+uint64_t acima = 0, acimaMax = 0;      // ciclos seguidos com algum pino acima de 40 mA: um pico de 2 us e um curto de 15 ms sao coisas diferentes
 
 bool dir(int p) { return p < 8 ? DDRD >> p & 1 : p < 14 ? DDRB >> (p - 8) & 1 : DDRC >> (p - 14) & 1; }
 bool sai(int p) { return p < 8 ? PORTD >> p & 1 : p < 14 ? PORTB >> (p - 8) & 1 : PORTC >> (p - 14) & 1; }
@@ -72,7 +73,11 @@ void acumula(uint64_t ciclos) {
   if (c != chave || ten != tensao || res != resistor || pr != toca || fi != fios || pm != provaMode) {
     chave = c; ten = tensao; res = resistor; pr = toca; fi = fios; pm = provaMode; circuito(pino, seg);
   }
-  for (double i : pino) pico = max(pico, i);
+  double maior = 0;
+  for (double i : pino) maior = max(maior, i);
+  pico = max(pico, maior);
+  acima = maior > 40 ? acima + ciclos : 0;
+  acimaMax = max(acimaMax, acima);
   for (int i = 0; i < 15; i++) somaI[i] += seg[i] * ciclos;
   // speaker: media dentro do pulso de 16 us, alisada pela bobina
   double som = 0;
@@ -162,10 +167,10 @@ void comando(const std::string& l) {
   else if (k == "reiniciar") longjmp(inicio, 1);
   else if (k == "desligar") { memset((void*)&caixa, 0x5A, sizeof caixa); longjmp(inicio, 1); }
   else if (k == "medir") {
-    printf("{\"pico_ma\": %.1f, \"speaker_ma\": %.1f, \"t\": %.3f, \"barrinhas_ma\": [", pico, picoSom, agora / 16e6);
+    printf("{\"pico_ma\": %.1f, \"acima_ms\": %.3f, \"speaker_ma\": %.1f, \"t\": %.3f, \"barrinhas_ma\": [", pico, acimaMax / 16000.0, picoSom, agora / 16e6);
     for (int i = 0; i < 15; i++) printf("%s%.2f", i ? ", " : "", somaT ? somaI[i] / somaT : 0);
     printf("]}\n"); fflush(stdout);
-    pico = picoSom = somaT = somaSom = 0; for (double& x : somaI) x = 0;
+    pico = picoSom = somaT = somaSom = 0; acimaMax = 0; for (double& x : somaI) x = 0;
     return;
   }
   printf("ok\n"); fflush(stdout);
