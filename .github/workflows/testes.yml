@@ -96,10 +96,10 @@ jobs:
           cd pkgbuild
           sudo -u construtor env UPSON_SOURCE="git+file://$GITHUB_WORKSPACE" makepkg --noconfirm
       - name: namcap
-        run: namcap pkgbuild/PKGBUILD pkgbuild/upson188-*.pkg.tar.zst
+        run: namcap pkgbuild/PKGBUILD pkgbuild/upson188-*.pkg.tar*
       - name: Instala e confere
         run: |
-          pacman -U --noconfirm pkgbuild/upson188-*.pkg.tar.zst
+          pacman -U --noconfirm pkgbuild/upson188-*.pkg.tar*
           upson --help >/dev/null
           sudo -u construtor upson config
           udevadm verify /usr/lib/udev/rules.d/70-upson188.rules

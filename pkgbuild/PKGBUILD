@@ -35,7 +35,7 @@ depends=(
 optdepends=(
 	'power-profiles-daemon: o botão turbo troca o perfil de energia (desempenho máximo ou equilibrado)'
 	'avr-gcc: recompilar o programa do Arduino depois de mudar as músicas (upson config editar)'
-	'avr-libc: idem'
+	'avr-libc: a biblioteca C do avr-gcc, também para recompilar com outras músicas'
 )
 makedepends=('git' 'avr-gcc' 'avr-libc')
 # make check: os testes da CI (o Arduino virtual é compilado com o g++)
