@@ -6,6 +6,7 @@ Rode este arquivo depois de editar: ele gera
   tutorial/animacoes.js           (usado pelo simulador)
 
 Barrinhas (bit):  dezena a..g = 0..6 | unidade a..g = 7..13 | o "1" inteiro = 14
+Bit 15: marca de um nome do sistema (ver nome()), que o Arduino lê da EEPROM na hora
 (as duas metades do "1" dividem um fio só, para sobrar o pino D10 para o speaker)
 
      aaa
@@ -74,6 +75,23 @@ def simbolo_livre(c):
     j = JEITO.get(c, c)
     desenhos = LARGAS.get(j) or (SINAIS.get(c) or (simbolo(j) if j in LETRAS or c in "0123456789" else ""),)
     return [sum(1 << "abcdefg".index(s) for s in d) for d in desenhos]
+
+
+NOME_MARCA = 1 << 15        # quadro que é um nome do sistema: o Arduino o passa como letreiro
+NOME_MAX = 32              # algarismos de cada nome guardado na EEPROM do Arduino
+NOME, BASE = 0, 1          # os dois nomes: o do sistema (NAME do os-release) e o da base ("based on ..." do PRETTY_NAME)
+NOMES_PADRAO = ("Linux", "")      # sem o serviço (tutorial aberto como arquivo): o NAME padrão do os-release
+
+
+def nome(qual, ms=380):
+    """Quadro que mostra um nome do sistema, ms por passo; sem esse nome, a animação o pula."""
+    return (NOME_MARCA | qual, ms)
+
+
+def nome_livre(texto):
+    """Os algarismos de um nome do sistema, como no texto_livre, cortados para caber na EEPROM; [] se não há nada."""
+    meio = [m for c in texto for m in simbolo_livre(c)][:NOME_MAX - 3]
+    return [0, *meio, 0, 0] if any(meio) else []
 
 
 def texto_livre(texto):
@@ -242,9 +260,10 @@ ANIMACOES = {
     "haha": (SECO, [txt("HA", 260), q(ms=110)] * 5 + [FELIZ]),
     "letreiro": (SUAVE, letreiro("tUrbo 386 dX2".replace("X", "H")) + [NADA]),
     "ola": (SUAVE, letreiro("oLA UPSon 188") + [NADA]),
-    "biglinux": (SUAVE, letreiro("bigLinuH", 380) + [FELIZ, NADA]),          # o H faz as vezes do x
-    "windowmaker": (SUAVE, [q("bc", "ef", ms=110), q("abcd", "adef", ms=110), q("abcdef", "abcdef", ms=350), NADA]      # uma janela abrindo
-                    + letreiro("WindoWMAKEr", 380) + [NADA]),
+    # os nomes vêm do /etc/os-release, pelo serviço (ex.: "BigLinux" e "Big WindowMaker")
+    "base": (SUAVE, [nome(BASE), FELIZ, NADA]),
+    "sistema": (SUAVE, [q("bc", "ef", ms=110), q("abcd", "adef", ms=110), q("abcdef", "abcdef", ms=350), NADA]      # uma janela abrindo
+                + [nome(NOME), NADA]),
     "contagem": (SUAVE, [f for n in (5, 4, 3, 2, 1) for f in (num(n, 420), q(ms=130))] + [txt("Go", 260), q(ms=90)] * 4 + [NADA]),
     # ---- efeitos
     "cobra": (RASTRO, trilha("H Tf Te Tg Tb Ua Ub Ug Ue Ud Uc Ug Uf Ua Tb Tg Tf Ta", 3, 85)),
@@ -279,7 +298,7 @@ ANIMACOES = {
 # show de quando o display está ocioso: (animação, repetições). Todas passam antes de alguma repetir.
 OCIOSO = [
     ("carinha", 1), ("piscadela", 1), ("rindo", 1), ("surpresa", 1), ("bravo", 1), ("chorando", 1), ("espiando", 1),
-    ("oi", 1), ("haha", 1), ("letreiro", 1), ("ola", 1), ("biglinux", 1), ("windowmaker", 1), ("contagem", 1),
+    ("oi", 1), ("haha", 1), ("letreiro", 1), ("ola", 1), ("base", 1), ("sistema", 1), ("contagem", 1),
     ("cobra", 2), ("helice", 6), ("pingue", 4), ("fogos", 2), ("cortina", 2), ("respirando", 3), ("batimento", 5),
     ("chuva", 2), ("enchente", 1), ("equalizador", 3), ("trabalhando", 3),
     ("jogando", 1), ("mensagem", 1), ("roleta", 1), ("n166", 1), ("n199", 1), ("turbo", 1), ("historia", 1),
@@ -288,9 +307,14 @@ OCIOSO = [
 NOMES = list(ANIMACOES)
 
 
-def duracao(nome, vezes=1):
-    """Segundos que a animação leva."""
-    return vezes * sum(ms for _, ms in ANIMACOES[nome][1]) / 1000
+def duracao(anim, vezes=1, nomes=()):
+    """Segundos que a animação leva; nomes: os algarismos de cada nome do sistema (nome_livre)."""
+    def quadro(m, ms):
+        if not m & NOME_MARCA:
+            return ms
+        letras = nomes[m & 1] if m & 1 < len(nomes) else []
+        return ms * (len(letras) - 1) if letras else 0
+    return vezes * sum(quadro(m, ms) for m, ms in ANIMACOES[anim][1]) / 1000
 
 
 def confere():
@@ -301,6 +325,8 @@ def confere():
         if not 0 < len(fs) < 256 or t not in (SECO, SUAVE, RASTRO):
             raise ValueError(f"animação inválida: {nome}")
         for m, ms in fs:
+            if m & NOME_MARCA and m & ~NOME_MARCA in (NOME, BASE) and 60 <= ms <= 5000:
+                continue
             if not (0 <= m < 1 << SEGMENTOS and 8 <= ms <= 65535):
                 raise ValueError(f"quadro inválido em {nome}: {m:#x}, {ms} ms")
     for n, v in OCIOSO:
@@ -321,6 +347,7 @@ def gerar_h():
     s += [f"  {{Q{i}, {len(fs)}, {t}}}, // {i} {n}" for i, (n, (t, fs)) in enumerate(ANIMACOES.items())]
     s += ["};", f"#define TOTAL_ANIMACOES {len(ANIMACOES)}"]
     s += [f"#define ANIM_{n.upper()} {NOMES.index(n)}" for n in ("hello", "pingue", "equalizador", "graus", "quente")]
+    s += [f"#define NOME_MARCA 0x{NOME_MARCA:04X}", f"#define NOME_MAX {NOME_MAX}"]
     s += ["", "const ItemOcioso OCIOSO[] PROGMEM = {"]
     s += [f"  {{{NOMES.index(n)}, {v}}}, // {n}" for n, v in OCIOSO]
     s += ["};", f"#define TOTAL_OCIOSO {len(OCIOSO)}", ""]
@@ -332,7 +359,8 @@ def gerar_js():
     dados = {"animacoes": {n: {"t": t, "q": fs} for n, (t, fs) in ANIMACOES.items()}, "ocioso": OCIOSO,
              "diagnosticos": {n: {**c._asdict(), "codigo_m": [m for x in c.codigo for m in simbolo_livre(x)], "letras": texto_livre(c.texto),
                                   "bipes": diagnostico.bipes(n)} for n, c in diagnostico.CODIGOS.items()},
-             "aviso_calor": texto_livre(AVISO_CALOR), "tudo_ok": texto_livre(TUDO_OK)}
+             "aviso_calor": texto_livre(AVISO_CALOR), "tudo_ok": texto_livre(TUDO_OK),
+             "nomes": [nome_livre(t) for t in NOMES_PADRAO]}      # o serviço manda os de verdade
     return "// GERADO por servico/animacoes.py - nao edite aqui\nconst UPSON = " + json.dumps(dados) + ";\n"
 
 

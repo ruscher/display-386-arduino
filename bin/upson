@@ -309,6 +309,9 @@ def principal(args):
                 print("Turbo:      ", "ligado" if s["turbo"] else "desligado", f"(tocando {s['musica']})" if s["musica"] else "")
             if e.get("desempenho"):
                 print("Desempenho: ", e["desempenho"])
+            if e.get("sistema"):
+                nome, base = e["sistema"]
+                print("Letreiros:  ", nome + (f" e {base}" if base else ""), "(do /etc/os-release)")
             if e["diagnosticos"]:
                 print("PROBLEMAS:  ", ", ".join(f"{x['codigo']} {x['titulo']}" for x in e["diagnosticos"]), "(upson diagnostico)")
             print("Modo:       ", "calibração" if e["calibrando"] else "manual" if e["manual"] else "automático")

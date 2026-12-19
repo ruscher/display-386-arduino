@@ -71,7 +71,7 @@ config = cmd("Q")
 for ruim in ("A 999", "A", "A x", "P 101", "P -1", "P 5 99", "N 200", "T 1", "T 20", "T 9", "T 10", "T 19", "M 0 9", "M 0 10",
              "M 0 19", "S 99", "U 2", "V 101", "O 2", "M 15 2", "M 0 1", "M 0 20", "B 0", "B 64", "C 2", "C 0", "Z 2", "R 2",
              "D 2", "K", "K 200", "K 40 2", "H", "X 8000", "X 1FFFF", "X zz", "F", "F 999", "Y 1", "Y 5 0", "Y 1 1 2", "J", "J 0 0", "J 10 1", "J 1 16", "J 1 2 3", "= 300 1", "= 300 1 3F", "= 300 1 3F8", "= 300 1 3FFF", "= 10 1 3F3F", "= 300 1 3g3F",
-             "= 300 1 " + "3F" * 49, "! 1", "w", "x" * 180,
+             "= 300 1 " + "3F" * 49, "! 1", "w", "x" * 180, "#", "# 2 003F00", "# 0 3F", "# 0 003F", "# 0 00803F", "# 0 " + "3F" * 33, "# 0 3g3F00",
              "B 5 9", "N 5 lixo", "A 3 2 7", "M 0 2 3", "V 50 1", "S 0 1", "R 1 1", "K 40 1 1", "P 5 1 1", "U 1 0", "Z 1 1"):   # nada pode sobrar
     confere("recusa " + ruim[:10], cmd(ruim).startswith("ERR"), ruim)
 confere("config intacta", cmd("Q") == config)
@@ -294,6 +294,24 @@ if v:     # ------------------------------------------------ circuito, só no Ar
     confere("depois, a barra vai e volta até o PC falar", {0x30, 0x06, 0x300} <= depois and not depois & {an.txt("LL")[0]}
             and all(not x & ~(0x4000 | 0x30 | 0x06 | 0x1800 | 0x300) for x in depois), [hex(x) for x in depois])
     s.reset_input_buffer(); confere("...e obedece ao primeiro comando", cmd("N 5") == "OK" and alvo() == an.num(5)[0])
+
+    # nomes do sistema (os-release): na EEPROM, passam como letreiro no meio da animação e sobrevivem ao reset
+    SISTEMA, BASE = an.NOMES.index("sistema"), an.NOMES.index("base")
+    nome = an.nome_livre("Big WindowMaker"); passos = [a | b << 7 for a, b in zip(nome, nome[1:]) if a | b]      # o apagado também é de outros quadros
+    def letreiro_do_sistema():
+        cmd(f"A {SISTEMA} 1"); vistos = []
+        espera(lambda: (not vistos or vistos[-1] != alvo()) and vistos.append(alvo()) and False, 3.4)
+        return [x for x in vistos if x in passos]
+    confere("guarda os nomes", cmd("# 0 " + "".join(f"{x:02X}" for x in nome)) == "OK" and cmd("# 1") == "OK")
+    antes = v("medir")["eeprom"]; cmd("# 0 " + "".join(f"{x:02X}" for x in nome)); cmd("# 1")
+    confere("o mesmo nome de novo não regrava a EEPROM", v("medir")["eeprom"] == antes, (antes, v("medir")["eeprom"]))
+    confere("o nome passa depois da janela abrindo", letreiro_do_sistema()[:6] == passos[:6], [hex(x) for x in letreiro_do_sistema()])
+    v("reiniciar"); time.sleep(0.5); s.reset_input_buffer()
+    confere("o nome sobrevive ao reset", letreiro_do_sistema()[:6] == passos[:6])
+    cmd(f"A {BASE} 1"); time.sleep(0.25)
+    confere("sem o nome da base, a animação o pula", alvo() == an.FELIZ[0], hex(alvo()))
+    confere("# n sozinho apaga", cmd("# 0") == "OK" and not letreiro_do_sistema())
+    cmd("I"); time.sleep(4); confere("show sem nenhum nome continua andando", cmd("?").startswith("OK UPSON188") and campos("G")["modo"] == "0")
 
     # EEPROM: calibrado uma vez, acende sozinho depois de desligar e ligar
     for p, b in arduino_virtual.FIOS.items(): cmd(f"M {b} {p}")

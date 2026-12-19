@@ -116,11 +116,11 @@ const Quadro Q35[] PROGMEM = { // letreiro
 const Quadro Q36[] PROGMEM = { // ola
   {0x2E00,330}, {0x1C5C,330}, {0x3BB8,330}, {0x0077,330}, {0x1F00,330}, {0x39BE,330}, {0x36F3,330}, {0x2E6D,330}, {0x2A5C,330}, {0x0054,330}, {0x0300,330}, {0x3F86,330}, {0x3FFF,330}, {0x007F,330}, {0x0000,330}, {0x0000,250}
 };
-const Quadro Q37[] PROGMEM = { // biglinux
-  {0x3E00,380}, {0x027C,380}, {0x3784,380}, {0x1C6F,380}, {0x0238,380}, {0x2A04,380}, {0x0E54,380}, {0x3B1C,380}, {0x0076,380}, {0x0000,380}, {0x0699,1300}, {0x0000,250}
+const Quadro Q37[] PROGMEM = { // base
+  {0x8001,380}, {0x0699,1300}, {0x0000,250}
 };
-const Quadro Q38[] PROGMEM = { // windowmaker
-  {0x1806,110}, {0x1C8F,110}, {0x1FBF,350}, {0x0000,250}, {0x1E00,380}, {0x0F3C,380}, {0x021E,380}, {0x2A04,380}, {0x2F54,380}, {0x2E5E,380}, {0x1E5C,380}, {0x0F3C,380}, {0x199E,380}, {0x13B3,380}, {0x3BA7,380}, {0x3AF7,380}, {0x3CF5,380}, {0x2879,380}, {0x0050,380}, {0x0000,380}, {0x0000,250}
+const Quadro Q38[] PROGMEM = { // sistema
+  {0x1806,110}, {0x1C8F,110}, {0x1FBF,350}, {0x0000,250}, {0x8000,380}, {0x0000,250}
 };
 const Quadro Q39[] PROGMEM = { // contagem
   {0x3680,420}, {0x0000,130}, {0x3300,420}, {0x0000,130}, {0x2780,420}, {0x0000,130}, {0x2D80,420}, {0x0000,130}, {0x0300,420}, {0x0000,130}, {0x2E3D,260}, {0x0000,90}, {0x2E3D,260}, {0x0000,90}, {0x2E3D,260}, {0x0000,90}, {0x2E3D,260}, {0x0000,90}, {0x0000,250}
@@ -211,8 +211,8 @@ const Animacao ANIMACOES[] PROGMEM = {
   {Q34, 11, 0}, // 34 haha
   {Q35, 16, 1}, // 35 letreiro
   {Q36, 16, 1}, // 36 ola
-  {Q37, 12, 1}, // 37 biglinux
-  {Q38, 21, 1}, // 38 windowmaker
+  {Q37, 3, 1}, // 37 base
+  {Q38, 6, 1}, // 38 sistema
   {Q39, 19, 1}, // 39 contagem
   {Q40, 18, 2}, // 40 cobra
   {Q41, 6, 2}, // 41 helice
@@ -237,6 +237,8 @@ const Animacao ANIMACOES[] PROGMEM = {
 #define ANIM_EQUALIZADOR 49
 #define ANIM_GRAUS 23
 #define ANIM_QUENTE 24
+#define NOME_MARCA 0x8000
+#define NOME_MAX 32
 
 const ItemOcioso OCIOSO[] PROGMEM = {
   {25, 1}, // carinha
@@ -250,8 +252,8 @@ const ItemOcioso OCIOSO[] PROGMEM = {
   {34, 1}, // haha
   {35, 1}, // letreiro
   {36, 1}, // ola
-  {37, 1}, // biglinux
-  {38, 1}, // windowmaker
+  {37, 1}, // base
+  {38, 1}, // sistema
   {39, 1}, // contagem
   {40, 2}, // cobra
   {41, 6}, // helice

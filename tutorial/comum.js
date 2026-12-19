@@ -43,6 +43,12 @@ function criaDisplay(alvo, aoClicar) {
 /* Mesmas contas do firmware (upson188.ino): transição e sequência de quadros. */
 const DIGITO = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
 const mascaraNumero = n => (DIGITO[n % 10] << 7) | (n >= 10 ? DIGITO[Math.floor(n / 10) % 10] : 0) | (n >= 100 ? 0x4000 : 0);
+const NOME_MARCA = 0x8000;
+/* false se a animação mostra um nome do sistema que não veio (o show a pula, como o firmware) */
+const animacaoPronta = n => UPSON.animacoes[n].q.every(([m]) => !(m & NOME_MARCA) || (UPSON.nomes[m & 1] || []).length >= 3);
+/* Os nomes do sistema vêm do serviço; aberta como arquivo, a página fica com os de animacoes.js */
+if (typeof UPSON !== "undefined" && location.protocol.startsWith("http"))
+  fetch("/api/estado").then(r => r.json()).then(e => { if (Array.isArray(e.nomes)) UPSON.nomes = e.nomes; }).catch(() => { });
 class Motor {
   constructor(tela) {
     this.tela = tela; this.nivel = new Array(BARRINHAS).fill(0); this.alvo = 0; this.t = 1; this.saco = []; this.temp = null; this.conta = 0;
@@ -51,11 +57,21 @@ class Motor {
     let visivel = true; new IntersectionObserver(e => visivel = e[e.length - 1].isIntersecting).observe(tela.segs[0].ownerSVGElement);
     setInterval(() => { if (visivel && !document.hidden) this.tique(performance.now()); }, 40);
   }
-  toca(nome, vezes) { this.nome = nome; this.vezes = vezes; this.q = 0; this.quadro(); }
-  quadro() { const a = UPSON.animacoes[this.nome], [m, ms] = a.q[this.q]; this.alvo = m; this.t = a.t; this.fim = performance.now() + ms; }
+  toca(nome, vezes) { this.nome = nome; this.vezes = vezes; this.q = 0; this.nomeL = null; this.quadro(); }
+  quadro() {
+    const a = UPSON.animacoes[this.nome], [m, ms] = a.q[this.q]; this.t = a.t;
+    if (m & NOME_MARCA) {      // um nome do sistema (do /etc/os-release), passando como letreiro; sem ele, pula
+      const l = UPSON.nomes[m & 1] || [];
+      if (l.length >= 3) { Object.assign(this, { nomeL: l, nomeI: 0, nomeMs: ms }); return this.letraNome(); }
+      this.alvo = 0; this.fim = 0; return;
+    }
+    this.alvo = m; this.fim = performance.now() + ms;
+  }
+  letraNome() { this.t = 1; this.alvo = this.nomeL[this.nomeI] | this.nomeL[this.nomeI + 1] << 7; this.fim = performance.now() + this.nomeMs; }
   /* true quando a última repetição terminou */
   passo(agora) {
     if (agora < this.fim) return false;
+    if (this.nomeL) { if (++this.nomeI < this.nomeL.length - 1) { this.letraNome(); return false; } this.nomeL = null; }
     if (++this.q >= UPSON.animacoes[this.nome].q.length) { this.q = 0; if (this.vezes && --this.vezes === 0) return true; }
     this.quadro(); return false;
   }
@@ -64,8 +80,10 @@ class Motor {
   ocioso() {
     this.modo = "show"; this.fase = 0;
     if (this.temp !== null && ++this.conta >= 4) { this.conta = 0; this.fase = 1; return this.toca("graus", 1); }
-    if (!this.saco.length) this.saco = UPSON.ocioso.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-    this.toca(...this.saco.pop());
+    for (;;) {      // os nomes podem chegar do serviço depois do saco montado: confere na hora de tirar
+      if (!this.saco.length) this.saco = UPSON.ocioso.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      const item = this.saco.pop(); if (animacaoPronta(item[0])) return this.toca(...item);
+    }
   }
   letreiro(letras, ms, vezes) { Object.assign(this, { modo: "letreiro", nome: "letreiro", letras, ms, vezes, i: 0 }); this.letra(); }
   letra() { this.t = 1; this.alvo = this.letras[this.i] | this.letras[this.i + 1] << 7; this.fim = performance.now() + this.ms; }

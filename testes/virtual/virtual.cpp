@@ -8,7 +8,7 @@
      travar            o programa para de dar voltas, ate o vigia agir
      usb MV            tensao da USB                   desligar         tira e poe a energia
      erro PINO 0|1|2   fio certo / no terra comum da placa (unido aos outros errados) / solto
-     medir             zera o pico e responde em JSON: {"pico_ma", "acima_ms" (mais longo acima de 40 mA), "barrinhas_ma", "speaker_ma", "t"}         */
+     medir             zera o pico e responde em JSON: {"pico_ma", "acima_ms" (mais longo acima de 40 mA), "eeprom" (bytes gravados), "barrinhas_ma", "speaker_ma", "t"}         */
 #include <Arduino.h>
 #include <EEPROM.h>
 #include <avr/wdt.h>
@@ -167,7 +167,7 @@ void comando(const std::string& l) {
   else if (k == "reiniciar") longjmp(inicio, 1);
   else if (k == "desligar") { memset((void*)&caixa, 0x5A, sizeof caixa); longjmp(inicio, 1); }
   else if (k == "medir") {
-    printf("{\"pico_ma\": %.1f, \"acima_ms\": %.3f, \"speaker_ma\": %.1f, \"t\": %.3f, \"barrinhas_ma\": [", pico, acimaMax / 16000.0, picoSom, agora / 16e6);
+    printf("{\"pico_ma\": %.1f, \"acima_ms\": %.3f, \"speaker_ma\": %.1f, \"t\": %.3f, \"eeprom\": %lu, \"barrinhas_ma\": [", pico, acimaMax / 16000.0, picoSom, agora / 16e6, EEPROM.gravacoes);
     for (int i = 0; i < 15; i++) printf("%s%.2f", i ? ", " : "", somaT ? somaI[i] / somaT : 0);
     printf("]}\n"); fflush(stdout);
     pico = picoSom = somaT = somaSom = 0; acimaMax = 0; for (double& x : somaI) x = 0;

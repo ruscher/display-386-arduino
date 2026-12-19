@@ -27,6 +27,7 @@ O `instalar.sh` não pede senha: baixa o compilador do Arduino e as bibliotecas 
 
 **Depois:** abra http://localhost:8188 (ou `upson painel`). Tem a montagem passo a passo, a calibração, o turbo com música e o simulador.
 Fio com defeito? Em Calibração, "Conferir os fios" mede cada um ao vivo e aponta o que está no lugar errado.
+No show de quando o computador está parado, os letreiros com o nome do sistema vêm do `/etc/os-release`: o `NAME` e o "based on ..." do `PRETTY_NAME` (aqui, "Big WindowMaker" e "BigLinux"). O Arduino os guarda e mostra mesmo antes de o serviço subir.
 Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a ponta de prova e a calibração não funcionam assim).
 
 | Comando | Para quê |

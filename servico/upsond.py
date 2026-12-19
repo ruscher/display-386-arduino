@@ -3,6 +3,8 @@
 import functools
 import json
 import os
+import re
+import shlex
 import signal
 import socket
 import sys
@@ -53,6 +55,28 @@ LETRA_MS = 290
 DETECTOR_PARADO = 60        # segundos: detectores presos por mais que isso, e o systemd reinicia o serviço
 # texto: passa pelo display; codigo: duas letras paradas; bipes: (longos, curtos), tocados quando a tela aparece
 Tela = namedtuple("Tela", "estado progresso numero anim texto codigo bipes", defaults=(None,) * 6)
+
+
+def nomes_do_sistema(arquivos=("/etc/os-release", "/usr/lib/os-release")):
+    """(nome, base) do os-release: o NAME e o "based on ..." do PRETTY_NAME (ex.: Big WindowMaker e BigLinux)."""
+    for arquivo in arquivos:
+        try:
+            linhas = Path(arquivo).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        campos = {}
+        for linha in linhas:
+            chave, igual, valor = linha.partition("=")
+            if igual and not chave.lstrip().startswith("#"):
+                try:
+                    campos[chave.strip()] = " ".join(shlex.split(valor))     # tira aspas e escapes, como o shell
+                except ValueError:
+                    pass
+        nome = campos.get("NAME", "").strip() or "Linux"       # o padrão da especificação do os-release
+        base = re.search(r"\bbased on\s+(.+)", campos.get("PRETTY_NAME", ""), re.I)
+        base = base.group(1).strip(" .,;()") if base else ""
+        return nome, "" if base.casefold() == nome.casefold() else base
+    return "Linux", ""
 
 
 def duracao_texto(texto):
@@ -139,6 +163,8 @@ class Cerebro:
         self.autoteste_em = None
         self.detectou_em = time.monotonic()
         self.reinicios_vistos = 0
+        self.sistema = nomes_do_sistema()
+        self.nomes = [animacoes.nome_livre(t) for t in self.sistema]      # o Arduino os guarda e mostra no show
         self.mostrando = {"estado": "ocioso", "progresso": None}
         self.eventos, self.avisou_quente, self.quente_de_novo = {}, False, 0.0
         try:
@@ -354,7 +380,7 @@ class Cerebro:
 
     def mostrar_avulso(self, nome, segundos=None, so_ocioso=False, vezes=1):
         # um pouco menos que a duração: o começo da repetição seguinte não aparece
-        self.mostrar([(Tela(nome, anim=nome), segundos or animacoes.duracao(nome, vezes) - 0.15)], so_ocioso)
+        self.mostrar([(Tela(nome, anim=nome), segundos or animacoes.duracao(nome, vezes, self.nomes) - 0.15)], so_ocioso)
 
     def comemorar(self, sempre=False):
         """Terminou um download ou uma barra de progresso: 100, "Concluído" e o Tema da Vitória."""
@@ -508,8 +534,11 @@ class Cerebro:
             return
         if not self.enviado or self.conexao != self.display.conexoes or self.enviado[-1] != brilho:
             self.display.comando(f"B {brilho}")
-        if self.volume is not None and self.conexao != self.display.conexoes:
-            self.display.comando(f"V {self.volume}")
+        if self.conexao != self.display.conexoes:
+            if self.volume is not None:
+                self.display.comando(f"V {self.volume}")
+            for i, letras in enumerate(self.nomes):      # na EEPROM: o Arduino só regrava o que mudou
+                self.display.comando(f"# {i} {''.join(f'{m:02X}' for m in letras)}".rstrip())
         if bipes and self.pode_bipar(bipes):
             self.display.comando(f"J {bipes[0]} {bipes[1]}")
         if codigo:
@@ -637,7 +666,8 @@ class Cerebro:
                 "conectado": self.display.conectado, "porta": self.display.porta, "erro": self.display.ultimo_erro,
                 "config": c, "animacoes": animacoes.NOMES, "diagnosticos": [self._descreve(x) for x in self.saude.lista()],
                 "historico": [self._descreve(x) for x in list(self.saude.historico)],
-                "placa": self.saude.placa, "desempenho": self.desempenho and PERFIS.get(self.desempenho.perfil())}
+                "placa": self.saude.placa, "desempenho": self.desempenho and PERFIS.get(self.desempenho.perfil()),
+                "sistema": list(self.sistema), "nomes": self.nomes}
 
     def _descreve(self, x):
         c = diagnostico.CODIGOS[x["nome"]]

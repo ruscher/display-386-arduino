@@ -299,13 +299,14 @@ try:
     confere("ao desligar, passa Bye", luz(3) > 0.5); time.sleep(2.5); confere("...e apaga", luz(1) < 0.01); time.sleep(15); confere("...e continua apagado", luz(1) < 0.01)
 
     # ocioso, sono e calor
-    configura(0, 0); srv = liga(); confere("ocioso: show de animações", espera(lambda: estado()["estado"] == "ocioso"), estado()); desliga(srv)
+    configura(0, 0); srv = liga(); confere("ocioso: show de animações", espera(lambda: estado()["estado"] == "ocioso"), estado())
+    sys.path.insert(0, str(RAIZ / "servico")); import upsond
+    confere("o painel mostra os nomes do sistema", estado()["sistema"] == list(upsond.nomes_do_sistema()) and estado()["nomes"][0], estado().get("sistema")); desliga(srv)
     configura(0, 0, alerta=5); srv = liga(); confere("processador quente: alerta", espera(lambda: estado()["estado"] == "quente", 12), estado())
     confere("processador quente: o aviso passa no display", estado()["texto"] == "warning temperatura alta", estado())
     confere("processador quente: toca Thriller", espera(lambda: estado()["sensores"]["musica"] == "thriller", 3), estado()["sensores"])
     confere("...depois a temperatura pisca com fogo", espera(lambda: estado()["estado"] == "quente" and not estado()["texto"], 10), estado())
     u("parar"); time.sleep(3); confere("Thriller não repete enquanto está quente", estado()["sensores"]["musica"] is None, estado()["sensores"]); desliga(srv)
-    sys.path.insert(0, str(RAIZ / "servico")); import upsond
     class Falso:
         conectado, pedidos = True, []
         conexoes = 1
@@ -328,6 +329,20 @@ try:
     upsond.time = time; c.atividade, c.auto = "jogando", ("trabalhando", None); confere("jogo na frente do processador ocupado", c._decide(0).estado in ("jogando", "temperatura"))
     c.auto = ("baixando", None); confere("download na frente do jogo", c._decide(0).estado == "baixando")
     Falso.pedidos.clear(); c.enviado = None; c._envia(c._decide(0)); confere("download usa a barra que vai e volta", Falso.pedidos[-1] == "A pingue", Falso.pedidos)
+    # nomes do sistema: do os-release ao Arduino, a cada conexão
+    Falso.pedidos.clear(); c.enviado = c.conexao = None; c._envia(c._decide(0))
+    esperado = [f"# {i} {''.join(f'{m:02X}' for m in letras)}".rstrip() for i, letras in enumerate(c.nomes)]
+    confere("ao conectar, manda os nomes do sistema", [x for x in Falso.pedidos if x.startswith("#")] == esperado, Falso.pedidos)
+    Falso.pedidos.clear(); c.enviado = None; c._envia(c._decide(0)); confere("...e só na conexão", not any(x.startswith("#") for x in Falso.pedidos), Falso.pedidos)
+    for nome_, texto_, esp in (("big", 'NAME="Big WindowMaker"\nPRETTY_NAME="Big WindowMaker, based on BigLinux"\n', ("Big WindowMaker", "BigLinux")),
+                               ("ubuntu", 'NAME="Ubuntu"\nPRETTY_NAME="Ubuntu 24.04.1 LTS"\n', ("Ubuntu", "")),
+                               ("mint", "NAME='Linux Mint'\nPRETTY_NAME=\"Linux Mint 22 (based on Ubuntu)\"\n", ("Linux Mint", "Ubuntu")),
+                               ("vazio", "# nada\n", ("Linux", "")), ("quebrado", 'NAME="sem fim\n', ("Linux", ""))):
+        (T / nome_).write_text(texto_); confere(f"os-release {nome_}", upsond.nomes_do_sistema((T / nome_,)) == esp, upsond.nomes_do_sistema((T / nome_,)))
+    confere("sem os-release: Linux", upsond.nomes_do_sistema((T / "nao-existe",)) == ("Linux", ""))
+    longo = an.nome_livre("W" * 40); confere("nome comprido é cortado para caber na EEPROM", len(longo) == an.NOME_MAX and longo[0] == longo[-1] == 0, len(longo))
+    confere("nome sem nada desenhável fica vazio", an.nome_livre("~~~") == [])
+    confere("a duração conta o nome", an.duracao("sistema", 1, [an.nome_livre("Big WindowMaker"), []]) > an.duracao("sistema") + 5)
     # desligar: Bye, e mais nada depois
     Falso.pedidos.clear(); c.despedir(); c._envia(upsond.Tela("ocioso")); c.despedir(); confere("ao desligar, só o Bye", Falso.pedidos == [f"F {an.NOMES.index('bye')}"], Falso.pedidos)
     c.acordar(); confere("ao voltar da suspensão, Hello", c.fila[0][0].estado == "hello"); c.enviado = None; c._envia(c._da_fila()); confere("...e volta a falar", Falso.pedidos[-1] == "A hello", Falso.pedidos)

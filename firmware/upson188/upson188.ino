@@ -26,6 +26,8 @@
     S n | S      toca a musica n | para          V n  volume 0..100 (o padrao vem de musicas.txt)
     J l c        bipes de diagnostico: l longos (graves) e depois c curtos (agudos)
     = ms v HEX   letreiro livre: 2 a 48 algarismos, dois digitos hexa cada (bits a..g), ms por passo, v vezes (0 = sempre)
+    # n HEX      guarda na EEPROM o nome n do sistema (0 = o nome, 1 = a base), 3 a NOME_MAX algarismos como no "=".
+                 As animacoes o mostram onde o quadro tem a marca NOME_MARCA. "# n" sozinho apaga
     U            sensores: turbo, musica, speaker...      U 0|1  faz o mesmo que o botao turbo
   Montagem:
     R 0|1        sem / com resistores (acima)
@@ -49,7 +51,7 @@
 #include "animacoes.h"
 #include "musicas.h"
 
-#define VERSAO "4.3"
+#define VERSAO "4.4"
 const uint8_t SEGMENTOS = 15, SEG_UM = 14;
 const uint8_t SEM_PINO = 255;
 const uint8_t PINO_MIN = 2, PINO_MAX = 19;        // D2..D13 e A0..A5 (D0/D1 sao da USB)
@@ -309,24 +311,41 @@ uint32_t fimQuadro = 0, ultimoComando = 0;
 const uint8_t VU[5] PROGMEM = {0x08, 0x1C, 0x5C, 0x7E, 0x7F};   // barras enchendo um algarismo
 uint32_t somEm = 0;                // quando chegou a ultima altura das barras (0 = nenhuma ainda)
 
+// texto do letreiro: o livre (comando "=") ou um nome do sistema; um byte por algarismo
+const uint8_t LETRAS_MAX = 48;
+uint8_t texto[LETRAS_MAX], letras = 0, letra = 0;
+uint16_t letraMs = 300;
+bool noNome = false;               // passando um nome do sistema no meio da animacao
+bool carregaNome(uint8_t n);
+void mostraLetra();
+
 void mostraQuadro() {
   Animacao a;
   memcpy_P(&a, &ANIMACOES[anim], sizeof(a));
   Quadro q;
   memcpy_P(&q, &a.quadros[quadro], sizeof(q));
+  if (q.mascara & NOME_MARCA) {     // aqui entra um nome do sistema: o ms do quadro e o de cada passo do letreiro
+    noNome = carregaNome(q.mascara & 1);
+    if (noNome) { letraMs = q.ms; mostraLetra(); return; }
+    q.mascara = 0; q.ms = 0;        // o PC ainda nao mandou este nome: pula o quadro
+  }
   alvo = q.mascara;
   transicao = a.transicao;
   fimQuadro = millis() + q.ms;
 }
 
 void comecaAnimacao(uint8_t n, uint8_t v) {
-  anim = n; vezes = v; quadro = 0;
+  anim = n; vezes = v; quadro = 0; noNome = false;
   mostraQuadro();
 }
 
 // Passa ao proximo quadro na hora certa. Devolve true quando a ultima repeticao terminou.
 bool passoAnimacao(uint32_t t) {
   if ((int32_t)(t - fimQuadro) < 0) return false;
+  if (noNome) {
+    if (++letra < letras - 1) { mostraLetra(); return false; }
+    noNome = false;
+  }
   if (++quadro >= pgm_read_byte(&ANIMACOES[anim].total)) {
     quadro = 0;
     if (vezes && --vezes == 0) return true;
@@ -343,6 +362,17 @@ uint32_t tempEm = 0;
 bool temTemp = false;
 
 static_assert(TOTAL_OCIOSO >= 2 && TOTAL_OCIOSO <= 32, "o show precisa de 2 a 32 itens (um bit de jaPassou cada)");
+uint8_t tamanhoNome(uint8_t n);
+// false se a animacao mostra um nome do sistema que o PC ainda nao mandou (o show a pula)
+bool animacaoPronta(uint8_t a) {
+  Animacao an;
+  memcpy_P(&an, &ANIMACOES[a], sizeof(an));
+  for (uint8_t i = 0; i < an.total; i++) {
+    const uint16_t m = pgm_read_word(&an.quadros[i].mascara);
+    if (m & NOME_MARCA && !tamanhoNome(m & 1)) return false;
+  }
+  return true;
+}
 void proximoDoShow() {
   faseTemp = 0;
   if (temTemp && ++contaShow >= 4) {
@@ -351,10 +381,14 @@ void proximoDoShow() {
     return;
   }
   const uint32_t TODOS = 0xFFFFFFFFUL >> (32 - TOTAL_OCIOSO);
-  if (jaPassou == TODOS) jaPassou = 0;
   uint8_t novo;
-  do novo = random(TOTAL_OCIOSO); while (jaPassou >> novo & 1 || novo == itemShow);
-  jaPassou |= 1UL << novo;
+  for (;;) {
+    if (jaPassou == TODOS) jaPassou = 0;
+    novo = random(TOTAL_OCIOSO);
+    if (jaPassou >> novo & 1 || novo == itemShow) continue;
+    jaPassou |= 1UL << novo;
+    if (animacaoPronta(pgm_read_byte(&OCIOSO[novo].anim))) break;
+  }
   itemShow = novo;
   comecaAnimacao(pgm_read_byte(&OCIOSO[novo].anim), pgm_read_byte(&OCIOSO[novo].vezes));
 }
@@ -394,14 +428,35 @@ void avancaNumero(uint32_t t) {
 }
 
 // ---- letreiro livre: o texto vem pronto do PC, um byte por algarismo
-const uint8_t LETRAS_MAX = 48;
-uint8_t texto[LETRAS_MAX], letras = 0, letra = 0;
-uint16_t letraMs = 300;
 
 void mostraLetra() {
   alvo = texto[letra] | (uint16_t)texto[letra + 1] << 7;
   transicao = SUAVE;
   fimQuadro = millis() + letraMs;
+}
+
+// ---- nomes do sistema (do os-release do PC), guardados na EEPROM: o show os mostra mesmo antes de o PC falar
+const uint16_t END_NOMES = 64;                    // depois da Config
+static_assert(sizeof(Config) <= END_NOMES, "a Config invadiria os nomes");
+static_assert(NOME_MAX <= LETRAS_MAX, "um nome precisa caber no texto do letreiro");
+static_assert(END_NOMES + 2 * (NOME_MAX + 1) <= E2END + 1, "os nomes nao cabem na EEPROM");
+uint16_t endNome(uint8_t n) { return END_NOMES + n * (NOME_MAX + 1); }      // tamanho, depois os algarismos
+
+uint8_t tamanhoNome(uint8_t n) {                  // 0 = nenhum (a EEPROM apagada tem 0xFF)
+  const uint8_t t = EEPROM.read(endNome(n));
+  return t >= 3 && t <= NOME_MAX ? t : 0;
+}
+
+bool carregaNome(uint8_t n) {
+  const uint8_t t = tamanhoNome(n);
+  if (!t) return false;
+  for (uint8_t i = 0; i < t; i++) {
+    const uint8_t v = EEPROM.read(endNome(n) + 1 + i);
+    if (v > 0x7F) return false;
+    texto[i] = v;
+  }
+  letras = t; letra = 0;
+  return true;
 }
 
 void avancaLetreiro(uint32_t t) {
@@ -666,6 +721,24 @@ bool leInt(char*& p, long minimo, long maximo, long& v) {
 // Sobrou algo depois dos argumentos? ("B 5 9" e "N 5 lixo" sao erros, e nao "B 5" e "N 5")
 bool sobra(const char* p) { while (*p == ' ') p++; return *p; }
 
+// Algarismos do letreiro em hexa (dois digitos cada, bits a..g) ate o fim da linha; n = quantos (0 = nenhum)
+bool leAlgarismos(char*& p, uint8_t* destino, uint8_t maximo, uint8_t& n) {
+  n = 0;
+  while (*p == ' ') p++;
+  for (; *p; p += 2) {
+    uint8_t v = 0;
+    for (uint8_t i = 0; i < 2; i++) {
+      const char c = p[i];                                  // no fim de um numero impar de digitos, p[1] e o zero final
+      if (c >= '0' && c <= '9') v = v << 4 | (c - '0');
+      else if (c >= 'A' && c <= 'F') v = v << 4 | (c - 'A' + 10);
+      else return false;
+    }
+    if (v > 0x7F || n >= maximo) return false;
+    destino[n++] = v;
+  }
+  return true;
+}
+
 void ok() { Serial.println(F("OK")); }
 void erro() { Serial.println(F("ERR argumento")); }
 void erro5V() { Serial.println(F("ERR display no 5V: passe o fio vermelho para o 3.3V")); }
@@ -887,24 +960,20 @@ void executa() {
       longos = a; curtos = b; tocaMusica(BIPES); ok();
       break;
     case '=': {
-      if (!leInt(p, 60, 5000, a) || !leInt(p, 0, 255, b)) return erro();
-      uint8_t novo[LETRAS_MAX], n = 0;
-      while (*p == ' ') p++;
-      for (; *p; p += 2) {
-        uint8_t v = 0;
-        for (uint8_t i = 0; i < 2; i++) {
-          const char c = p[i];                                // no fim de um numero impar de digitos, p[1] e o zero final
-          if (c >= '0' && c <= '9') v = v << 4 | (c - '0');
-          else if (c >= 'A' && c <= 'F') v = v << 4 | (c - 'A' + 10);
-          else return erro();
-        }
-        if (v > 0x7F || n >= LETRAS_MAX) return erro();
-        novo[n++] = v;
-      }
-      if (n < 2) return erro();
+      uint8_t novo[LETRAS_MAX], n;
+      if (!leInt(p, 60, 5000, a) || !leInt(p, 0, 255, b) || !leAlgarismos(p, novo, LETRAS_MAX, n) || n < 2) return erro();
       saiDoTeste();
-      memcpy(texto, novo, n); letras = n; letra = 0; letraMs = a; vezes = b;
+      memcpy(texto, novo, n); letras = n; letra = 0; letraMs = a; vezes = b; noNome = false;
       modo = LETREIRO; mostraLetra(); ok();
+      break;
+    }
+    case '#': {
+      uint8_t novo[NOME_MAX], n;
+      if (!leInt(p, 0, 1, a) || !leAlgarismos(p, novo, NOME_MAX, n) || n == 1 || n == 2) return erro();
+      const uint16_t e = endNome(a);
+      for (uint8_t i = 0; i < n; i++) EEPROM.update(e + 1 + i, novo[i]);     // update: so grava o que mudou
+      EEPROM.update(e, n);                                                     // o tamanho por ultimo
+      ok();
       break;
     }
     case '!':
