@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Onde ficam os arquivos.
 
 Na pasta do projeto (git clone + instalar.sh), tudo fica nela. Instalado pelo pacote, o programa fica em

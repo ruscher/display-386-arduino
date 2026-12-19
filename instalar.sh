@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 # Instala tudo dentro desta pasta, grava o Arduino e liga o serviço do usuário. Não precisa de sudo.
 # Pode rodar de novo quando quiser (por exemplo, se mudar a pasta de lugar).
 #   ./instalar.sh [--sem-gravar]      ./instalar.sh --desinstalar

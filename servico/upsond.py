@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Serviço do display UPSON 188: observa o Big WindowMaker e comanda o Arduino."""
 import functools
 import json
@@ -22,6 +24,7 @@ import detectores
 import diagnostico
 import musicas
 import sinais
+import sobre
 from desempenho import PERFIS, Desempenho
 from display import Display
 
@@ -670,7 +673,8 @@ class Cerebro:
                 "config": c, "animacoes": animacoes.NOMES, "diagnosticos": [self._descreve(x) for x in self.saude.lista()],
                 "historico": [self._descreve(x) for x in list(self.saude.historico)],
                 "placa": self.saude.placa, "desempenho": self.desempenho and PERFIS.get(self.desempenho.perfil()),
-                "sistema": list(self.sistema), "nomes": self.nomes}
+                "sistema": list(self.sistema), "nomes": self.nomes,
+                "versao": sobre.VERSAO, "firmware": self.display.versao}
 
     def _descreve(self, x):
         c = diagnostico.CODIGOS[x["nome"]]
@@ -764,7 +768,7 @@ class Cerebro:
             r = self.display.comando("S" if a == "parar" else f"S {self.musicas.index(p['nome'])}" if a == "tocar"
                                      else f"U {inteiro('valor', 0, 1)}" if a == "turbo" else f"V {inteiro('valor', 0, 100)}")
             if r != "OK":
-                raise ValueError("Arduino desconectado" if not r else f"o Arduino respondeu: {r} (rode ./gravar-arduino.sh)")
+                raise ValueError("Arduino desconectado" if not r else f"o Arduino respondeu: {r} (grave de novo com: upson gravar)")
             if a == "volume":
                 self.volume = p["valor"]
         elif a == "medir":

@@ -1,23 +1,144 @@
-# Display UPSON 188 + Arduino Uno + Big WindowMaker
+<div align="center">
+
+# Display UPSON 188 no Arduino Uno
+
+**O display "turbo" dos gabinetes 386/486 de volta à vida, mostrando o que o seu Linux está fazendo.**
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
+[![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
+![Versão 1.1.0](https://img.shields.io/badge/vers%C3%A3o-1.1.0-0b6b45)
+![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
 
-<img src="images/display-frente.jpg" alt="Placa do display UPSON 188, de sete segmentos, tirada de um gabinete antigo" width="260" align="right">
+<img src="docs/imagens/display.gif" alt="Animação do display de sete segmentos: HELLo passando, a barra de carregamento, ConCLUIdo, o nome do sistema, uma carinha rindo e fogos" width="430">
+&nbsp;&nbsp;
+<img src="images/display-frente.jpg" alt="A placa do display UPSON 188, tirada de um gabinete antigo" width="250">
 
-Display "turbo" de gabinete 386/486 mostrando o que o computador está fazendo: "Hello" ao ligar e "Bye" ao desligar, a barra que vai e volta e o percentual das tarefas, "Concluído" com o Tema da Vitória quando elas terminam, barras dançando com a música, jogos, avisos, a temperatura do processador, e um show de carinhas quando ninguém mexe. O botão turbo toca música no speaker e põe o computador no desempenho máximo ou normal. Funciona nas sessões X11 e Wayland.
+</div>
 
-Também faz o **diagnóstico do computador**, no estilo dos bipes das placas-mãe antigas: temperatura alta toca música e passa "WARNING TEMPERATURA ALTA"; disco, memória, serviços, programas que fecham, rede e USB têm cada um o seu código, com o mesmo número de bipes, e o nome do problema passa no display. Rode `upson diagnostico`, ou veja a página Diagnóstico do tutorial.
+Lembra do display de dois dígitos e meio que mostrava **66** ou **133** quando se apertava o botão turbo do gabinete? Este projeto tira os jumpers dele, liga cada barrinha a um pino de um **Arduino Uno** e faz o display reagir ao computador. Ele mostra "HELLo" ao ligar e "bYE" ao desligar, a barra e o percentual das tarefas, "ConCLUIdo" com o Tema da Vitória no speaker, barras dançando com a música, a temperatura do processador, jogos, filmes e avisos. Quando ninguém mexe no computador, faz um show de carinhas.
+
+Também faz o **diagnóstico do computador** no estilo dos bipes das placas-mãe antigas. Cada problema (disco, memória, temperatura, serviço, rede, USB...) tem um código, que toca o mesmo número de bipes e passa o nome do problema no display. O **botão turbo** volta a funcionar: toca música e põe o computador no desempenho máximo ou normal.
+
+Tudo vem com um **tutorial passo a passo** no navegador, com fotos da placa e os fios desenhados por cima, uma ponta de prova para achar os pinos, calibração com cliques e um simulador.
+
+## Sumário
+
+- [O que ele faz](#o-que-ele-faz)
+- [Prints do tutorial](#prints-do-tutorial)
+- [Do que precisa](#do-que-precisa)
+- [Instalação](#instalação)
+- [Tutorial de montagem](#tutorial-de-montagem)
+- [Uso pelo terminal](#uso-pelo-terminal)
+- [Configuração](#configuração)
+- [Diagnóstico: códigos e bipes](#diagnóstico-códigos-e-bipes)
+- [Dados técnicos](#dados-técnicos)
+- [Problemas comuns](#problemas-comuns)
+- [Limites](#limites)
+- [Desenvolvimento](#desenvolvimento)
+- [Créditos](#créditos)
+- [Licença](#licença)
+
+## O que ele faz
+
+O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X11 e no Wayland.
+
+| No computador | No display |
+|---|---|
+| Você está usando o computador | A temperatura do processador: o termômetro sobe, "°C" e o número |
+| Liga, ou volta da suspensão | "HELLo" passa e a barra vai e volta enquanto o sistema carrega |
+| Desliga, reinicia ou suspende | "bYE" passa duas vezes, os olhos se fecham e o display apaga |
+| Download, instalação, cópia, barra de progresso ou "aguarde" | A barra indo de um lado para o outro, alternando com o percentual quando ele é conhecido |
+| A tarefa termina | "ConCLUIdo", uma carinha feliz e o **Tema da Vitória** no speaker. Download cancelado não comemora |
+| Liga e está tudo em ordem | "TUDO OK" e um bipe curto, como nas placas-mãe antigas |
+| Algum problema | Um código, o mesmo número de bipes e o nome do problema ([lista](#diagnóstico-códigos-e-bipes)) |
+| Processador a 80 °C ou mais | "WARNING TEMPERATURA ALTA" com Thriller; depois, fogo e a temperatura piscando |
+| Música tocando | Barras que acompanham o som de verdade: canal esquerdo na dezena, direito na unidade, e o "1" nas batidas |
+| Jogo aberto | "1UP" e uma partida de pingue-pongue |
+| Vídeo em tela cheia | A contagem 3, 2, 1 dos filmes antigos e a película rodando, com brilho baixo |
+| Microfone em uso | "no Ar". Enquanto isso, as músicas de aviso não tocam |
+| Notificação, volume, USB, rede, tela bloqueada | Um envelope, o número do volume ou "MUdo", "USb" chegando ou indo embora, "SEM rEdE", "bLoqUEAdo" |
+| Hora cheia | O número da hora |
+| Compilação ou processador acima de 90% | Um 8 correndo sem parar |
+| **Botão turbo** | Desempenho máximo (133) ou normal (66), com música e barras dançando |
+| 2 minutos sem mouse nem teclado | O show: carinhas, letreiros com o nome do sistema, cobrinha, fogos, roleta e, de vez em quando, a temperatura |
+| 30 minutos sem mouse nem teclado | A carinha dorme, com brilho baixo, e diz "oi" quando você volta |
+
+Os letreiros do show trazem o nome do **seu** sistema, tirado do `/etc/os-release`: o `NAME` e o "based on ..." do `PRETTY_NAME` (no Big WindowMaker, "Big WindowMaker" e "BigLinux"). O Arduino os guarda e os mostra mesmo antes de o serviço subir.
+
+Sem o serviço, o Arduino não fica parado: depois de 15 segundos sem notícias do computador, ele assume sozinho com o show de animações.
+
+## Prints do tutorial
+
+O tutorial abre em http://localhost:8188 (ou com `upson painel`). Ele se adapta ao que você tem em mãos: protoboard grande ou mini, com ou sem resistores.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/imagens/tutorial-inicio.webp" alt="Página inicial do tutorial: o display animado e a escolha de protoboard e resistores"><br><sub><b>Montagem.</b> O display desenhado na tela e a escolha do material.</sub></td>
+<td width="50%"><img src="docs/imagens/tutorial-placas.webp" alt="Fotos da placa do display e do Arduino com cada pino identificado"><br><sub><b>Conheça as placas.</b> Cada pino identificado nas fotos.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/imagens/tutorial-fios.webp" alt="Desenho dos 15 fios do Arduino, pela protoboard, até o display"><br><sub><b>Ligue os 15 fios.</b> Um fio por vez, ou todos de uma vez.</sub></td>
+<td><img src="docs/imagens/tutorial-calibracao.webp" alt="Página de calibração com a conferência dos fios e o display clicável"><br><sub><b>Calibração.</b> Confere os fios ao vivo e descobre qual fio acende qual barrinha.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/imagens/tutorial-turbo.webp" alt="Painel ao vivo do botão turbo, speaker, música e desempenho"><br><sub><b>Turbo e música.</b> Painel ao vivo e as músicas do speaker.</sub></td>
+<td><img src="docs/imagens/tutorial-turbo-fios.webp" alt="Desenho da ligação da chave turbo ao A5 e ao GND"><br><sub><b>Botão turbo.</b> Dois fios, direto no Arduino.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/imagens/tutorial-diagnostico.webp" alt="Página de diagnóstico com os bipes, o estado do computador e o histórico"><br><sub><b>Diagnóstico.</b> Como ler os bipes e o que está acontecendo agora.</sub></td>
+<td><img src="docs/imagens/tutorial-simulador.webp" alt="Simulador com o display desenhado e os botões das 56 animações"><br><sub><b>Simulador.</b> Todas as animações, antes de ligar um fio.</sub></td>
+</tr>
+</table>
 
 ## Do que precisa
 
-- Um display UPSON 188 (ou outro de sete segmentos "188" de gabinete), um **Arduino Uno**, fios e, de preferência, 15 resistores de 330 Ω
-- Opcional: o speaker e a chave turbo do gabinete
-- Linux com systemd e **Python 3.12** ou mais novo. Feito e testado no [BigLinux](https://www.biglinux.com.br) com o Big WindowMaker (X11 e Wayland/wlmaker); deve funcionar em outras distribuições
-- Opcionais, para cada recurso: `python-gobject` e `at-spi2-core` (barras de progresso dentro das janelas), `pactl`/`parec` do PipeWire ou PulseAudio (música, microfone e volume), `power-profiles-daemon` (botão turbo mudando o desempenho)
+### Peças
+
+| Quantidade | Peça | Para quê |
+|---|---|---|
+| 1 | Arduino Uno R3 (original ou clone CH340) e cabo USB | O cérebro |
+| 1 | Placa do display UPSON 188 (ou outro "188" de gabinete), com a chave turbo e o speaker | O display |
+| 1 | Protoboard de 830 furos, ou a mini de 170 | Une os fios do Arduino aos do display |
+| 16 (+1) | Resistores de 330 Ω (laranja, laranja, marrom). **Opcionais** | Um por barrinha e um para a ponta de prova. Servem de 220 Ω a 1 kΩ, todos iguais |
+| 19 | Fios macho–macho | 15 do Arduino à protoboard, 2 do speaker e 2 da chave |
+| 17 | Fios macho–fêmea | Da protoboard aos pinos do display, e a energia dele |
+
+> [!TIP]
+> **Dá para montar sem resistores.** Com o display ligado no **3.3V**, e não no 5V, o resistor de 39 Ω que já existe na placa limita a corrente sozinho, e o brilho fica quase igual.
+
+<table>
+<tr>
+<td><img src="images/display-verso.jpg" alt="Verso da placa do display, com os jumpers" width="200"></td>
+<td><img src="images/arduino.jpg" alt="Arduino Uno em uma caixa de acrílico" width="200"></td>
+<td><img src="images/protoboard-mini.jpg" alt="Protoboard mini de 170 furos" width="200"></td>
+<td><img src="images/speaker.jpg" alt="Speaker do gabinete com o conector de 4 furos" width="200"></td>
+</tr>
+<tr>
+<td align="center"><sub>Verso do display</sub></td>
+<td align="center"><sub>Arduino Uno</sub></td>
+<td align="center"><sub>Protoboard mini</sub></td>
+<td align="center"><sub>Speaker do gabinete</sub></td>
+</tr>
+</table>
+
+### Computador
+
+- Linux com **systemd** e **Python 3.12** ou mais novo. Feito e testado no [BigLinux](https://www.biglinux.com.br) com o Big WindowMaker (X11 e Wayland/wlmaker); deve funcionar em outras distribuições.
+- `python-pyserial` e `python-xlib`.
+- Opcionais, um para cada recurso:
+  - `python-gobject` e `at-spi2-core`: barras de progresso dentro das janelas;
+  - `pactl`/`parec`, do PipeWire ou do PulseAudio: música, microfone e volume;
+  - `power-profiles-daemon`: o botão turbo mudando o desempenho.
+
+O pacote do Arch já traz tudo isso.
 
 ## Instalação
 
-**Pelo pacote** (Arch, Manjaro, BigLinux): o pacote `upson188` traz todas as dependências e o programa do Arduino já compilado.
+### Pelo pacote (Arch, Manjaro, BigLinux)
+
+O pacote `upson188` traz todas as dependências, o programa do Arduino já compilado e a regra do udev que libera a porta do Arduino para quem está na frente do computador.
 
 ```sh
 git clone https://github.com/ruscher/display-386-arduino.git
@@ -27,9 +148,9 @@ upson gravar                              # com o Arduino na USB
 systemctl --user enable --now upson
 ```
 
-Instalado assim, o programa fica em `/usr/share/upson188`. Para mudar as opções ou as músicas, `upson config editar` copia o `config.toml` e o `musicas.txt` para `~/.config/upson188/`, que passam a valer. Músicas novas precisam do `avr-gcc` e da `avr-libc` para o `upson gravar` recompilar.
+O programa fica em `/usr/share/upson188`. Para mudar as opções ou as músicas, `upson config editar` copia o `config.toml` e o `musicas.txt` para `~/.config/upson188/`, e essas cópias passam a valer. Músicas novas precisam do `avr-gcc` e da `avr-libc`, para o `upson gravar` recompilar.
 
-**Na pasta do projeto**, em qualquer distribuição:
+### Na pasta do projeto (qualquer distribuição)
 
 ```sh
 git clone https://github.com/ruscher/display-386-arduino.git
@@ -37,79 +158,466 @@ cd display-386-arduino
 ./instalar.sh
 ```
 
-O `instalar.sh` não pede senha: baixa o compilador do Arduino e as bibliotecas para dentro da pasta `ferramentas/`, grava o Arduino (se ele estiver ligado na USB) e liga o serviço do usuário. Se aparecer "Sem permissão" na porta do Arduino, rode o comando que ele mostrar e entre de novo na sessão.
+O `instalar.sh` não pede senha. Ele:
 
-**Depois:** abra http://localhost:8188 (ou `upson painel`). Tem a montagem passo a passo, a calibração, o turbo com música e o simulador.
-Fio com defeito? Em Calibração, "Conferir os fios" mede cada um ao vivo e aponta o que está no lugar errado.
-No show de quando o computador está parado, os letreiros com o nome do sistema vêm do `/etc/os-release`: o `NAME` e o "based on ..." do `PRETTY_NAME` (aqui, "Big WindowMaker" e "BigLinux"). O Arduino os guarda e mostra mesmo antes de o serviço subir.
-Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a ponta de prova e a calibração não funcionam assim).
+1. baixa o compilador do Arduino e as bibliotecas para dentro da pasta `ferramentas/`;
+2. grava o Arduino, se ele estiver ligado na USB;
+3. liga o serviço do usuário e cria o comando `upson` em `~/.local/bin`.
+
+Se aparecer "Sem permissão" na porta do Arduino, rode o comando que ele mostrar e entre de novo na sessão. Para tirar tudo: `./instalar.sh --desinstalar`.
+
+> [!NOTE]
+> As duas formas não convivem: com o pacote instalado, o `instalar.sh` se recusa a rodar. Se você usava a pasta e passou para o pacote, rode antes `./instalar.sh --desinstalar`.
+
+### Depois de instalar
+
+1. Abra o tutorial: `upson painel` (ou http://localhost:8188).
+2. Siga a montagem e a calibração.
+3. Confira com `upson status`:
+
+```text
+Arduino:     conectado em /dev/ttyACM0
+Calibração:  feita
+Montagem:    sem resistores, display no 3.3V
+Processador:  46 °C
+Mostrando:   temperatura
+Turbo:       ligado
+Desempenho:  Máximo
+Letreiros:   Big WindowMaker e BigLinux (do /etc/os-release)
+Modo:        automático
+```
+
+Sem o serviço rodando, dá para abrir `tutorial/index.html` direto no navegador. Só a ponta de prova e a calibração não funcionam assim.
+
+## Tutorial de montagem
+
+Este é o resumo do tutorial do navegador, que tem as fotos, os desenhos de cada fio e os botões que conversam com o Arduino. Siga os passos na ordem: cada um confere o anterior.
+
+> [!IMPORTANT]
+> **Monte sempre com o cabo USB desligado.** Segure a placa do display na posição dos desenhos: vista por trás, com a palavra UPSON embaixo e TENS à esquerda.
+
+### 1. Grave o programa e separe o material
+
+Com o Arduino na USB, rode `upson gravar` (ou `./gravar-arduino.sh`, na pasta do projeto). As páginas e o serviço precisam do programa do Arduino na versão 4.4 ou mais nova. Separe as [peças](#peças).
+
+### 2. Conheça as placas
+
+<img src="docs/imagens/tutorial-placas.webp" alt="Fotos com os pinos do display e do Arduino identificados" width="520" align="right">
+
+Na placa do display, o conector do meio recebe a energia, e os jumpers das laterais (TENS e ONES) escolhem os números. De cima para baixo, o conector do meio tem:
+
+- **L- e L+**: a luz do turbo (não usar);
+- **T e N**: a chave turbo;
+- **G**: terra;
+- **5V**: energia.
+
+No Arduino, conte os furos e não confie só no texto. Vistos de cima, os nomes impressos parecem deslocados em relação aos furos, porque o conector é alto. No lado esquerdo, de cima para baixo, vêm:
+
+1. um furo sem nome;
+2. IOREF;
+3. RESET;
+4. **3.3V**;
+5. **5V**;
+6. GND;
+7. GND.
+
+O **A5** é o último de baixo.
+
+Na protoboard, os 5 furos de uma mesma fileira, de um lado do vão central, são ligados por dentro: A, B, C, D e E entre si, e F, G, H, I e J entre si.
+
+<br clear="right">
+
+### 3. Teste o display antes de mexer
+
+Se o seu já acendeu 100 e 133 com a chave turbo, pule para o passo 4. Este teste usa o display do jeito original, com os jumpers no lugar.
+
+1. Tire o cabo USB.
+2. Ligue o 5V do Arduino ao pino 5V do display (fio vermelho).
+3. Ligue um GND ao pino G vizinho (fio preto).
+4. Confira os dois fios e recoloque o USB.
+5. Encoste o pino N no outro G: deve aparecer um número. Faça o mesmo com o T: deve aparecer o número do "turbo".
+
+> [!CAUTION]
+> O 5V e o G são vizinhos. Se os fios se tocarem, a USB entra em curto.
+
+### 4. Tire os jumpers e a chave
+
+1. Desligue o USB e solte todos os fios do display, inclusive o conector da chave turbo (T, G e N).
+2. Puxe os **15 jumpers** pretos para cima, com a unha ou uma pinça: 8 no lado TENS (contando o bloco do "1") e 7 no ONES. Guarde-os; a foto do tutorial serve para voltar ao original.
+3. Ligue o fio vermelho do **3.3V do Arduino ao pino 5V do display**. O pino se chama 5V, mas vai receber 3.3V. Com resistores, é o 5V do Arduino.
+
+> [!WARNING]
+> Sem resistores, **nunca ligue o display no furo 5V**: a corrente passaria do limite dos pinos do Arduino. O programa mede a tensão e se recusa a acender se perceber o engano, mas confira antes de ligar o USB. O display não precisa de nenhum fio no GND.
+
+### 5. Ligue o speaker e o botão turbo
+
+São só quatro fios, sem protoboard.
+
+| De | Vai no Arduino |
+|---|---|
+| Speaker, fio vermelho (primeiro furo do conector) | **D9** |
+| Speaker, fio preto (último furo) | **D10** |
+| Chave turbo, fio do meio (estava no G) | **GND** |
+| Chave turbo, fio que estava no T | **A5** |
+| Chave turbo, fio que estava no N | fica solto |
+
+O speaker é uma bobina de cerca de 16 Ω. O programa manda só pulsos curtos, que mantêm a corrente média abaixo de 30 mA. Por isso ele vai **somente** em D9 e D10, os únicos pinos com essa proteção. A página **Turbo e música** tem um painel ao vivo para conferir na hora. Se o turbo aparecer ao contrário, passe o fio do A5 para o outro lado do conector, o do N.
+
+O LED do turbo é opcional e **só com um resistor**; sem ele, o LED queima na hora.
+
+### 6. Ache o pino de cada barrinha (só se precisar)
+
+Não existe manual desta placa, por isso o tutorial tem uma **ponta de prova**: um fio no A0, com um resistor de 330 Ω, que você encosta em cada pino dos jumpers. O Arduino mede o pino antes de acender e não aciona se for um pino de energia. Quando uma barrinha acende, você clica no pino e na barrinha no desenho.
+
+Na placa UPSON 188 os pinos já foram medidos:
+
+- nas linhas 2, 6, 10 e 14, a barrinha está na coluna de fora;
+- nas linhas 4, 8 e 12, na coluna de dentro;
+- o "1" está no bloco extra de baixo (coluna 3, linha 15).
+
+### 7. Ligue os 15 fios
+
+<img src="docs/imagens/tutorial-fios.webp" alt="Os 15 fios do Arduino, pela protoboard, até o display" width="560">
+
+Cada barrinha ocupa uma fileira da protoboard: o fio do Arduino entra no furo **A** e o do display sai do furo **E** da mesma fileira. Com resistores, o resistor atravessa o vão de D a G e o fio do display sai do J. Usamos uma fileira sim, outra não, para sobrar espaço para os dedos.
+
+| Fio | Arduino | Entra no furo | Sai do furo | Pino do display |
+|---:|---|---|---|---|
+| 1 | D13 | a3 | e3 | TENS, coluna de fora, linha 2 |
+| 2 | D12 | a5 | e5 | TENS, coluna de dentro, linha 4 |
+| 3 | D11 | a7 | e7 | TENS, coluna de fora, linha 6 |
+| 4 | D8 | a9 | e9 | TENS, coluna de dentro, linha 8 |
+| 5 | D7 | a11 | e11 | TENS, coluna de fora, linha 10 |
+| 6 | D6 | a13 | e13 | TENS, coluna de dentro, linha 12 |
+| 7 | D5 | a15 | e15 | TENS, coluna de fora, linha 14 |
+| 8 | D4 | a17 | e17 | ONES, coluna de fora, linha 2 |
+| 9 | D3 | a19 | e19 | ONES, coluna de dentro, linha 4 |
+| 10 | D2 | a21 | e21 | ONES, coluna de fora, linha 6 |
+| 11 | A0 | a23 | e23 | ONES, coluna de dentro, linha 8 |
+| 12 | A1 | a25 | e25 | ONES, coluna de fora, linha 10 |
+| 13 | A2 | a27 | e27 | ONES, coluna de dentro, linha 12 |
+| 14 | A3 | a29 | e29 | ONES, coluna de fora, linha 14 |
+| 15 | A4 | a31 | e31 | TENS, coluna 3, linha 15 (o "1") |
+
+**A ordem dos fios não importa**: a calibração descobre qual fio acende qual barrinha. As duas metades do "1" dividem um fio, e é por isso que sobra o D10 para o speaker. D0 e D1 ficam livres, porque são da USB.
+
+### 8. Calibre
+
+<img src="docs/imagens/tutorial-calibracao.webp" alt="Página de calibração" width="520" align="right">
+
+Ligue o USB e abra **Calibração** no tutorial.
+
+1. **Confira os fios.** O Arduino mede cada fio sozinho e mostra, ao vivo, quais chegaram a uma barrinha. Um fio no lugar errado fica vermelho; mude a ponta dele para o pino marcado com o mesmo nome no desenho e ele fica verde na hora.
+2. **Diga qual barrinha acende.** O Arduino acende um fio por vez e você clica na barrinha que acendeu. Leva cerca de um minuto, e o resultado fica gravado no próprio Arduino.
+
+Se uma barrinha não acender, "Nada acendeu" pula o fio. Se nenhuma acender, confira o fio vermelho.
+
+<br clear="right">
+
+### 9. Use
+
+Pronto: o serviço `upson` já está rodando e o display reage ao computador ([o que ele mostra](#o-que-ele-faz)). Para ver todas as animações: `upson demo`.
+
+### 10. Entenda os bipes
+
+Quando algo vai mal, o display mostra um código, toca o mesmo número de bipes e passa o nome do problema. A tabela está em [Diagnóstico](#diagnóstico-códigos-e-bipes), e a página **Diagnóstico** do tutorial deixa ouvir cada um.
+
+## Uso pelo terminal
 
 | Comando | Para quê |
 |---|---|
-| `./instalar.sh` | Instala tudo nesta pasta, grava o Arduino e liga o serviço. Rode de novo se mudar a pasta de lugar |
-| `./instalar.sh --desinstalar` | Remove o serviço e o comando `upson` |
-| `./gravar-arduino.sh` ou `upson gravar` | Grava de novo, depois de mudar animações ou músicas. Com mais de uma placa na USB, diga qual em `porta` no `config.toml` |
-| `./gravar-arduino.sh --compilar` | Só confere se compila, sem o Arduino ligado |
-| `./gravar-arduino.sh --restaurar` | Devolve o programa que estava no Arduino (tocador de melodias) |
-| `./corrigir-samba.sh` | Conserta o alerta A4 do `nmb` (Samba) quando a internet vem do celular; `--desfazer` volta atrás. Pede a senha |
+| `upson status` | O que está aparecendo e se o Arduino está ligado |
+| `upson painel` | Abre o tutorial, a calibração e o simulador |
+| `upson gravar` | Grava o programa no Arduino (`--compilar`: só compila; `--restaurar`: o programa original) |
 | `upson config` | Mostra qual `config.toml` e qual `musicas.txt` estão valendo (`upson config editar` para mudar) |
 | `upson diagnostico` | Confere o computador e o Arduino agora, e diz o que fazer |
-| `upson --help` | Controle pelo terminal |
+| `upson codigos` | A tabela dos códigos e bipes |
+| `upson testar A4` | Ensaia um código (ou `calor`, ou `todos`) |
+| `upson silenciar` | Para os bipes e não repete os problemas de agora |
+| `upson rodar COMANDO` | Anima enquanto o comando roda; no fim, "Concluído" com música, ou "Erro" |
+| `upson progresso 45` | Mostra 45% (some após 2 minutos sem atualizar; no 100, comemora) |
+| `upson concluir` / `upson falhou` | Comemora agora, ou mostra "Erro" com dois bipes |
+| `upson temperatura` | Fica na temperatura do processador |
+| `upson numero 166` | Um número de 0 a 199 |
+| `upson texto "ola mundo"` | Passa um texto qualquer |
+| `upson tocar NOME` / `upson parar` | Toca uma música do `musicas.txt` (sem NOME, lista) |
+| `upson volume 90` | Volume do speaker, de 0 a 100 |
+| `upson brilho 30` | Brilho de 1 a 63, até reiniciar |
+| `upson turbo ligado` | O mesmo que apertar o botão turbo |
+| `upson lista` / `upson demo` | Nomes das animações / mostra todas, uma a uma |
+| `upson NOME` | Fica nessa animação (hello, bye, pingue, carinha, roleta...) |
+| `upson apagar` / `upson auto` | Apaga o display / volta ao modo automático |
+| `upson versao` | Versão, créditos e o firmware que está no Arduino |
 
-| Pasta | Conteúdo |
-|---|---|
-| `servico/animacoes.py` | **Os desenhos.** Gera o código do Arduino e o simulador |
-| `servico/diagnostico.py` | **Os códigos e bipes**, e como cada problema é encontrado |
-| `servico/desempenho.py` | O botão turbo e os perfis de energia do sistema |
-| `servico/` | Serviço que observa o computador e fala com o Arduino |
-| `firmware/upson188/` | Programa do Arduino (protocolo descrito no começo do arquivo) |
-| `musicas.txt` | **As músicas** (RTTTL): do botão turbo, de tarefa concluída e do processador quente |
-| `tutorial/` | Páginas de montagem, calibração e simulador |
-| `config.toml` | Brilho, tempos, alerta de temperatura e o que detectar (cada reação pode ser desligada). Programa que fecha sozinho de propósito e dá alerta A3 à toa? Ponha em `ignorar_programas` |
-| `testes/` | Veja abaixo |
-| `images/` | Fotos usadas no tutorial |
-| `ferramentas/` | Compilador e bibliotecas (baixados pelo `instalar.sh`, fora do git) |
-| `pkgbuild/` | O pacote do Arch (`makepkg -si`) |
-| `Makefile`, `firmware/Makefile` | O que o pacote compila e instala; o firmware compila com o `avr-gcc`, sem o arduino-cli |
-| `backup/` | Programa original do Arduino |
+Nos seus scripts:
 
-## Ligações
+```sh
+yay -Syu && upson concluir || upson falhou
+upson rodar rsync -a --info=progress2 origem/ destino/
+for i in $(seq 0 100); do upson progresso $i; sleep 0.1; done   # no 100, comemora sozinho
+```
+
+Na pasta do projeto há também `./corrigir-samba.sh`, que conserta o alerta A4 do `nmb` (Samba) quando a internet vem do celular (`--desfazer` volta atrás; pede a senha).
+
+## Configuração
+
+`upson config editar` abre a pasta com os dois arquivos.
+
+**`config.toml`** controla:
+
+- o brilho (normal e dormindo) e os minutos até o show e até a carinha dormir;
+- a porta do Arduino e a do painel;
+- o alerta de temperatura;
+- o botão turbo (perfis de energia e notificação);
+- o diagnóstico: bipes, autoteste, intervalo de repetição, limites do disco, e serviços e programas a ignorar;
+- **cada detector**, que pode ser desligado: barras de progresso, títulos de janelas, programas, downloads, jogos, música, filmes, microfone, volume, USB, rede, tela bloqueada, hora cheia, processador.
+
+Depois de mudar: `systemctl --user restart upson`.
+
+**`musicas.txt`** traz as músicas do speaker, no formato RTTTL dos toques de celular:
+
+| Linha | Quando toca | Música |
+|---|---|---|
+| `turbo_ligado` | Turbo ligado (133) | Star Wars e Smooth Criminal, alternadas |
+| `turbo_desligado` | Turbo desligado (66) | Walk of Life e Money for Nothing |
+| `concluido` | Uma tarefa termina | Tema da Vitória |
+| `cpu_quente` | Processador a 80 °C | Thriller |
+
+Apague uma linha para ficar em silêncio. Depois de mudar: `upson gravar`.
+
+Os desenhos ficam em `servico/animacoes.py`, na pasta do projeto, com funções como `letreiro("HELLo")`, `num(188)` e `q("abc", "def")`. Ele gera o código do Arduino e o simulador; depois, `./gravar-arduino.sh`.
+
+## Diagnóstico: códigos e bipes
+
+Os alertas (**A**) tocam de 2 a 9 bipes curtos. As falhas graves (**F**) tocam um bipe longo e depois os curtos. O código fica no display enquanto os bipes tocam, e o nome do problema passa em seguida.
+
+| Código | Bipes | Problema | O que fazer |
+|---|---|---|---|
+| `--` | 1 curto, ao ligar | Tudo certo ("TUDO OK") | Nada |
+| **F1** | 1 longo + 1 curto | Temperatura crítica do processador | Feche os programas pesados; limpe o dissipador e confira a ventoinha e a pasta térmica |
+| **F2** | 1 longo + 2 curtos | O disco deu erro de leitura ou gravação | Copie seus arquivos agora; `sudo smartctl -a /dev/sda` |
+| **F3** | 1 longo + 3 curtos | O disco foi travado contra gravação | Copie seus arquivos e reinicie |
+| **F4** | 1 longo + 4 curtos | Não há mais espaço no disco | Esvazie a lixeira; `sudo pacman -Sc` |
+| **F5** | 1 longo + 5 curtos | A memória acabou e o Linux fechou um programa | Feche abas e programas |
+| **F6** | 1 longo + 6 curtos | O processador ou a RAM acusou defeito físico | Reencaixe os pentes e teste com o memtest86+ |
+| **F7** | 1 longo + 7 curtos | Uma ventoinha parou de girar | Veja se há algo preso nas pás ou se o fio soltou |
+| **A2** | 2 curtos | Um programa mostrou uma janela de erro | Leia a janela |
+| **A3** | 3 curtos | Um programa travou e fechou sozinho | `coredumpctl list` |
+| **A4** | 4 curtos | Um serviço do sistema falhou | `systemctl status NOME`, ou ponha o nome em `ignorar_servicos` |
+| **A5** | 5 curtos | A memória está quase no fim | Feche abas e programas |
+| **A6** | 6 curtos | O disco está quase cheio | Apague o que não usa |
+| **A7** | 7 curtos | A conexão com a rede caiu | Confira o cabo, o Wi-Fi ou o roteador |
+| **A8** | 8 curtos | Um aparelho USB não funcionou | Troque de porta ou de cabo |
+| **A9** | 9 curtos | O Arduino travou ou a energia da USB oscilou, e ele se recuperou | Troque o cabo USB e confira os fios |
+
+O diagnóstico só avisa, não conserta. Enquanto o problema continua, ele avisa de novo a cada 30 minutos (as falhas graves, a cada 10). `upson silenciar` cala os problemas de agora.
+
+## Dados técnicos
+
+### Ligações
 
 | Arduino | Vai em |
 |---|---|
-| D2–D8, D11–D13, A0–A4 | 15 barrinhas, em qualquer ordem. As duas metades do "1" dividem um fio |
-| D9 e D10 | Speaker (só neles, por causa do limite de corrente) |
-| A5 e GND | Chave turbo |
+| D2–D8, D11–D13, A0–A4 | As 15 barrinhas, em qualquer ordem. As duas metades do "1" dividem um fio |
+| D9 e D10 | Speaker, em ponte (só neles, por causa do limite de corrente) |
+| A5 e GND | Chave turbo (A5 com pull-up interno) |
 | **3.3V** | Pino 5V do display, na montagem **sem resistores** |
 | **5V** | Pino 5V do display, **só** com um resistor de 330 Ω por barrinha |
+| D0 e D1 | Livres: são a serial da USB |
 
-Sem resistores individuais, quem limita a corrente é o resistor de 39 Ω da própria placa: com 3,3 V, cerca de 20 mA no pior caso, em um pino que aguenta 40. No 5V passaria do limite; o programa mede a tensão e não acende nada nesse caso.
+O display é de **anodo comum**: cada barrinha acende quando o pino do Arduino vai a nível baixo. O programa também aceita catodo comum, só com resistores.
 
-## Se travar
+### Correntes
 
-O Arduino tem um vigia (watchdog): parado por 1 segundo, ele anota onde estava, reinicia e volta à imagem certa. O serviço repete as mensagens que se perdem na USB, e o systemd o reinicia se ele congelar por 2 minutos. O motivo aparece em `upson diagnostico` (código A9) e em `journalctl --user -u upson`.
+- **Sem resistores:** quem limita a corrente é o resistor de 39 Ω da própria placa. Com 3,3 V, (3,3 − 1,9 V) ÷ (39 + 25 Ω do pino) ≈ **22 mA** no pior caso, em um pino que aguenta 40 mA. No 5V passaria do limite; o programa percebe pela tensão nos pinos A0–A4 e não acende nada.
+- **Com resistores de 330 Ω** no 5V: menos de 10 mA por barrinha.
+- **Speaker** (~16 Ω): pulsos curtos em ponte, D9 contra D10, com corrente média abaixo de 30 mA.
+
+### Firmware (Arduino Uno, ATmega328P a 16 MHz)
+
+| Item | Valor |
+|---|---|
+| Versão | 4.4 (`#define VERSAO` em `firmware/upson188/upson188.ino`) |
+| Tamanho | cerca de 20 KB de 32 KB de flash (64%) e 584 bytes de 2 KB de RAM |
+| Conteúdo | 56 animações, 669 quadros e 7 músicas, gerados de `servico/animacoes.py` e `musicas.txt` |
+| Brilho | BAM (modulação por código binário) de 7 bits a ~490 Hz no Timer2, 63 níveis, com transições suaves |
+| Som | Timer1 em PWM rápido, D9 e D10 em ponte; afinação exata, volume de 0 a 100 |
+| Vigia | Watchdog de 1 s. Se o programa travar, o chip anota onde estava em RAM que o reset não apaga (`.noinit`), reinicia e volta à imagem certa |
+| Sem o computador | Depois de 15 s sem notícias, assume sozinho com o show de animações |
+| Ponta de prova | Mede a tensão do pino antes de acender: não aciona pinos de energia |
+
+**EEPROM:**
+
+| Endereço | Conteúdo |
+|---|---|
+| 0 | Configuração: número mágico `0x5592`, polaridade, montagem (com ou sem resistores), calibrado, brilho, o pino de cada uma das 15 barrinhas e uma soma de conferência |
+| 64 | Nome do sistema: 1 byte de tamanho e até 32 algarismos (máscaras de 7 bits) |
+| 97 | Base do sistema, no mesmo formato |
+
+O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a memória.
+
+<details>
+<summary><b>Protocolo serial</b> (115200 bauds, uma linha por comando, resposta <code>OK ...</code> ou <code>ERR ...</code>)</summary>
+
+| Comando | Para quê |
+|---|---|
+| `?` | Identifica: `OK UPSON188 4.4` |
+| `A n [v]` | Animação n, v vezes (0 = para sempre) |
+| `I` | Show de ocioso |
+| `P n [a]` | Progresso 0..100, intercalado com a animação a |
+| `K n [1]` | Temperatura 0..199 (1 = alerta, piscando) |
+| `H n` | Só informa a temperatura, para o show mostrar de vez em quando (é também o sinal de vida) |
+| `N n` / `N` / `X hhhh` | Número 0..199 / apaga / máscara das barrinhas em hexa |
+| `F n` | Despedida: animação n uma vez e fica apagado até o próximo pedido |
+| `Y` / `Y e d [p]` | Barras da música: sozinhas / altura esquerda e direita 0..4 e a batida |
+| `B n` | Brilho 1..63 |
+| `S n` / `S` / `V n` | Toca a música n / para / volume 0..100 |
+| `J l c` | Bipes de diagnóstico: l longos e depois c curtos |
+| `= ms v HEX` | Letreiro livre: 2 a 48 algarismos, ms por passo, v vezes |
+| `# n HEX` / `# n` | Guarda / apaga o nome n do sistema (0 = nome, 1 = base) |
+| `U` / `U 0\|1` | Sensores / faz o mesmo que o botão turbo |
+| `R 0\|1`, `C 0\|1` | Montagem sem/com resistores; catodo/anodo comum |
+| `D 1\|0`, `D` | Liga/desliga a ponta de prova em A0; o que ela está tocando |
+| `T p` / `T` | Acende só o pino p / termina |
+| `M seg pino` | Liga a barrinha 0..14 ao pino (255 = nenhum) |
+| `W` / `Z [1]` | Grava na EEPROM / volta ao padrão (1 = apaga também o gravado) |
+| `Q`, `G`, `E` | Configuração, estado, % do tempo em nível baixo de D2 a A5 |
+| `L` | Confere os fios: solto, puxado, acionado e pinos unidos |
+| `O 0\|1` | Aciona as barrinhas sem calibrar (testes) |
+| `!` | Saúde: tempo ligado, por que reiniciou, travamentos e onde, tensão da USB |
+
+</details>
+
+### Serviço (computador)
+
+| Item | Detalhe |
+|---|---|
+| Linguagem | Python 3.12+, sem dependências pesadas: `pyserial` e `python-xlib`; `python-gobject` para a acessibilidade (AT-SPI) |
+| Execução | Serviço do usuário do systemd (`upson.service`), reiniciado se travar por 2 minutos |
+| Painel | http://127.0.0.1:8188, só na própria máquina. `GET /api/estado` e `POST /api/acao` (com o cabeçalho `X-Upson`) |
+| Arduino | Achado sozinho pelo USB (Arduino original, CH340, CP2102, FTDI). Reconecta se o cabo sair, repete as mensagens perdidas e só aceita o firmware 4.4 ou um 4.x mais novo |
+| Permissão | O pacote instala `70-upson188.rules` (udev, `uaccess`); na pasta, o `instalar.sh` diz o que fazer |
+| O que observa | Janelas (X11 e wlmaker), barras de progresso (AT-SPI), processos, downloads, som (PipeWire/PulseAudio), notificações, USB, rede, energia (logind), temperatura e sensores (`/sys`), mensagens do kernel e serviços que falham |
+
+## Problemas comuns
+
+<details>
+<summary><b>Nada acende no teste do passo 3</b></summary>
+
+Confira se o fio está no furo 5V (o quinto de cima para baixo do lado esquerdo) e não no 3.3V ou Vin. Se estiver certo, a placa pode ser do tipo contrário (catodo comum). Nesse caso são necessários os resistores: monte com eles e use "Nada acende em nenhum fio" na calibração.
+</details>
+
+<details>
+<summary><b>"Display no 5V: passe para o 3.3V"</b></summary>
+
+O Arduino mediu tensão demais para a montagem sem resistores e não acendeu nada. Mude o fio vermelho para o furo 3.3V, o quarto de cima para baixo. O display acende sozinho em seguida.
+</details>
+
+<details>
+<summary><b>Uma barrinha não acende</b></summary>
+
+Troque o fio dela por um que funciona. Se a falha mudar de lugar, é o fio; se continuar, a barrinha pode estar queimada. A calibração aceita pular. Em **Calibração**, "Conferir os fios" aponta o que está no lugar errado, e "Medir os pinos" mostra se o defeito está no fio ou no Arduino.
+</details>
+
+<details>
+<summary><b>Aparecem desenhos sem sentido</b></summary>
+
+Falta calibrar, ou algum fio mudou de lugar. Refaça a calibração.
+</details>
+
+<details>
+<summary><b>"Arduino desconectado" ou "programa de outra versão"</b></summary>
+
+Veja o motivo com `upson status`. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode `upson gravar`. Com mais de uma placa na USB, diga qual em `porta` no `config.toml`. Se aparecer "Sem permissão", veja o que o `instalar.sh` mostrou, ou reconecte o cabo depois de instalar o pacote.
+</details>
+
+<details>
+<summary><b>O display congela, pisca ou recomeça do nada</b></summary>
+
+O Arduino e o serviço se recuperam sozinhos e anotam o motivo. Rode `upson diagnostico` (código A9) e veja `journalctl --user -u upson`. A página **Diagnóstico** explica cada motivo anotado.
+</details>
+
+<details>
+<summary><b>O display anima, mas não reage ao computador</b></summary>
+
+O serviço está parado e o Arduino assumiu sozinho. Rode `systemctl --user restart upson` e veja as mensagens com `journalctl --user -u upson -n 30`.
+</details>
+
+<details>
+<summary><b>Alerta A4 por causa de um serviço que não uso</b></summary>
+
+Ponha o nome dele em `ignorar_servicos`, no `config.toml`. Vale o nome do jeito que aparece no display ou no `systemctl` (ex.: `app-nm-applet@autostart`). O `nmb` do Samba com internet do celular tem um conserto próprio: `./corrigir-samba.sh`.
+</details>
+
+<details>
+<summary><b>Quero o programa antigo do Arduino de volta</b></summary>
+
+O original, um tocador de melodias, foi salvo em `backup/`. Rode `upson gravar --restaurar`.
+</details>
 
 ## Limites
 
-- O diagnóstico só avisa, não conserta. Ele vê o que o Linux informa sem senha de administrador: um disco que está piorando sem ainda dar erros só aparece com `sudo smartctl -a /dev/sda`. Ventoinhas só são vistas se a placa-mãe informar a rotação ao Linux.
+- O diagnóstico só vê o que o Linux informa sem senha de administrador. Um disco que está piorando sem ainda dar erros só aparece com `sudo smartctl -a /dev/sda`. Ventoinhas só são vistas se a placa-mãe informar a rotação ao Linux.
 - Um download cancelado não é comemorado, mas o serviço não sabe se um programa do terminal (wget, pacman...) terminou bem ou com erro. Para ter certeza, use `upson rodar COMANDO`.
-- O "Bye" precisa de alguns segundos de energia na USB. Se a placa-mãe cortar antes, o letreiro para no meio.
+- O "bYE" precisa de alguns segundos de energia na USB. Se a placa-mãe cortar antes, o letreiro para no meio.
 
-## Testes
+## Desenvolvimento
 
-Rode com `ferramentas/venv/bin/python testes/NOME`. Nenhum precisa do Arduino ligado. A cada envio ao GitHub, os que não precisam de sessão gráfica rodam sozinhos (veja `.github/workflows/testes.yml`).
+| Pasta ou arquivo | Conteúdo |
+|---|---|
+| `servico/animacoes.py` | **Os desenhos.** Gera o código do Arduino e o simulador |
+| `servico/diagnostico.py` | **Os códigos e bipes**, e como cada problema é encontrado |
+| `servico/detectores.py` | O que o serviço observa: janelas, processos, downloads, som... |
+| `servico/desempenho.py` | O botão turbo e os perfis de energia |
+| `servico/upsond.py` | O serviço: junta tudo, decide o que mostrar e serve o painel |
+| `servico/sobre.py` | Versão e créditos |
+| `firmware/upson188/` | Programa do Arduino (protocolo descrito no começo do arquivo) |
+| `musicas.txt` | **As músicas** (RTTTL) |
+| `config.toml` | As opções |
+| `tutorial/` | Montagem, calibração, turbo, diagnóstico e simulador |
+| `bin/upson` | O comando `upson` |
+| `pkgbuild/` | O pacote do Arch (`makepkg -si`) |
+| `Makefile`, `firmware/Makefile` | O que o pacote compila e instala; o firmware compila só com o `avr-gcc`, sem o arduino-cli |
+| `testes/` | Os testes (abaixo) |
+| `images/`, `docs/imagens/` | Fotos usadas no tutorial; prints e animação deste README |
+| `backup/` | Programa original do Arduino |
+
+### Testes
+
+Rode com `ferramentas/venv/bin/python testes/NOME` (ou `make check`, com o núcleo do Arduino). Nenhum precisa do Arduino ligado.
 
 | Teste | O que confere |
 |---|---|
-| `teste_firmware.py` | O programa do Arduino em um Arduino virtual, com as correntes em cada pino. Com `--placa`, roda no Arduino de verdade: leia antes o começo do arquivo |
-| `teste_servico.py` | Serviço, calibração, comando `upson` e janelas, de ponta a ponta, sem mexer no serviço instalado. Precisa da sessão gráfica |
+| `teste_firmware.py` | O programa do Arduino em um Arduino virtual (compilado com o g++), com as correntes em cada pino. Com `--placa`, roda no Arduino de verdade: leia antes o começo do arquivo |
+| `teste_servico.py` | Serviço, calibração, comando `upson` e janelas, de ponta a ponta. Precisa da sessão gráfica |
 | `teste_detectores.py` | Barras de progresso, janelas, erros, cópias, downloads, jogos, som, avisos, USB e rede. Precisa da sessão gráfica |
 | `teste_desempenho.py` | O botão turbo e os perfis de energia, sem mudar o do computador |
 | `teste_diagnostico.py` | Cada código, com discos, sensores e mensagens do kernel de mentira |
 | `teste_reconexao.py` | Cabo USB arrancado, mensagem perdida ou atrasada, placa que reinicia ou trava |
+| `teste_versao.py` | A versão igual no `sobre.py`, no `Makefile` e no `PKGBUILD` |
 
-Mensagens do serviço: `journalctl --user -u upson -f`
+A cada envio ao GitHub, a [CI](.github/workflows/testes.yml):
+
+- compila o firmware e confere se os arquivos gerados estão em dia;
+- roda os testes que não precisam de sessão gráfica;
+- passa o `ruff` e o `shellcheck`;
+- monta o pacote em um contêiner do Arch, com `namcap`, instalação e verificação do udev e do systemd.
+
+### Nova versão
+
+1. Mude a versão em `servico/sobre.py`, no `Makefile` (`VERSION`) e no `pkgbuild/PKGBUILD` (`pkgver`, com `pkgrel=1`). O `teste_versao.py` confere.
+2. Junte na `main` e crie a etiqueta `vX.Y.Z`: o PKGBUILD baixa o código dela.
+
+Mensagens do serviço: `journalctl --user -u upson -f`.
+
+## Créditos
+
+Feito por **Rafael Ruscher** ([rruscher@gmail.com](mailto:rruscher@gmail.com)), para o [BigLinux](https://www.biglinux.com.br) e o Big WindowMaker.
+
+- O núcleo Arduino AVR ([ArduinoCore-avr](https://github.com/arduino/ArduinoCore-avr), LGPL-2.1) é usado para compilar o firmware.
+- As melodias do `musicas.txt` são transcrições em RTTTL de músicas conhecidas e pertencem aos seus autores.
+- Fotos das placas: do autor.
 
 ## Licença
 
-[GPL-3.0](LICENSE). As melodias do `musicas.txt` são transcrições em RTTTL de músicas conhecidas, com os direitos dos seus autores.
+[GPL-3.0-or-later](LICENSE). Você pode usar, estudar, mudar e distribuir, desde que as versões modificadas continuem livres. Copyright © 2026 Rafael Ruscher.

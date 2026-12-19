@@ -1,4 +1,6 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later | Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com> -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Display UPSON 188 no Arduino: passo a passo</title><link rel="stylesheet" href="estilo.css"></head><body>
 <nav class="topo"><div><a href="index.html" aria-current="page">Montagem</a><a href="calibrar.html">Calibração</a><a href="turbo.html">Turbo e música</a><a href="diagnostico.html">Diagnóstico</a><a href="simulador.html">Simulador</a><span id="estado"></span></div></nav>
 <header class="topo"><h1>Display UPSON 188 no Arduino Uno</h1>
@@ -15,7 +17,7 @@
 <ol><li><a href="#material">Separar o material</a></li><li><a href="#placa">Conhecer as placas</a></li><li><a href="#teste">Testar o display antes de mexer</a></li><li><a href="#jumpers">Tirar os jumpers e a chave</a></li><li><a href="#som">Ligar o speaker e o botão turbo</a></li><li><a href="#achar">Achar o pino de cada barrinha</a></li><li><a href="#ligar">Ligar os 15 fios</a></li><li><a href="#calibrar">Calibrar</a></li><li><a href="#usar">Usar no Window Maker</a></li><li><a href="diagnostico.html">Entender os bipes e códigos de diagnóstico</a></li></ol></section>
 
 <section id="material"><h2>1. Separe o material</h2>
-<p>Antes de tudo, com o Arduino na USB, grave o programa novo: <code>./gravar-arduino.sh</code>. As páginas e o serviço precisam da versão 4.2 ou mais nova.</p>
+<p>Antes de tudo, com o Arduino na USB, grave o programa novo: <code>upson gravar</code> (ou <code>./gravar-arduino.sh</code>, na pasta do projeto). As páginas e o serviço precisam da versão 4.4 ou mais nova do programa do Arduino.</p>
 <div class="rolagem"><table><thead><tr><th>Quantidade</th><th>Peça</th><th>Para quê</th></tr></thead><tbody>
 <tr><td>1</td><td>Arduino Uno R3 e cabo USB</td><td>Você já tem</td></tr>
 <tr><td>1</td><td>Placa do display UPSON, chave turbo e speaker</td><td>Você já tem</td></tr>
@@ -109,16 +111,16 @@ upson diagnostico         # confere o computador agora e explica os problemas
 upson texto "ola mundo"   # passa o que você escrever
 upson concluir            # comemora agora: bom para o fim dos seus scripts
 upson demo                # mostra todas as animações</pre>
-<p>Para mudar brilho, tempos, alerta de temperatura e o que é detectado, edite <code>config.toml</code> e rode <code>systemctl --user restart upson</code>. Para criar desenhos, edite <code>servico/animacoes.py</code> e rode <code>./gravar-arduino.sh</code>.</p></section>
+<p>Para mudar brilho, tempos, alerta de temperatura e o que é detectado, rode <code>upson config editar</code>, mude o <code>config.toml</code> e rode <code>systemctl --user restart upson</code>. Para criar desenhos, edite <code>servico/animacoes.py</code> na pasta do projeto e rode <code>./gravar-arduino.sh</code>.</p></section>
 
 <section id="problemas"><h2>Problemas comuns</h2>
 <h3>Nada acende no teste do passo 3</h3><p>Confira se o fio está no furo 5V (o quinto de cima para baixo do lado esquerdo) e não no 3.3V ou Vin. Se estiver certo, a placa pode ser do tipo contrário (catodo comum). Nesse caso são necessários os resistores: monte com eles e use “Nada acende em nenhum fio” na calibração.</p>
 <h3>“Display no 5V: passe para o 3.3V”</h3><p>O Arduino mediu tensão demais para a montagem sem resistores e não acendeu nada. Mude o fio vermelho para o furo 3.3V, o quarto de cima para baixo. O display acende sozinho em seguida. Se você tem resistores, marque isso no começo desta página e refaça a calibração.</p>
 <h3>Uma barrinha não acende</h3><p>Troque o fio dela por um que funciona. Se a falha mudar de lugar, é o fio; se continuar, a barrinha pode estar queimada. A calibração aceita pular.</p>
 <h3>Aparecem desenhos sem sentido</h3><p>Falta calibrar, ou algum fio mudou de lugar. Refaça a <a href="calibrar.html">calibração</a>.</p>
-<h3>“Arduino desconectado” ou “programa de outra versão”</h3><p>Veja o motivo com <code>upson status</code>. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode <code>./gravar-arduino.sh</code>.</p>
+<h3>“Arduino desconectado” ou “programa de outra versão”</h3><p>Veja o motivo com <code>upson status</code>. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode <code>upson gravar</code>.</p>
 <h3>O display congela, pisca ou recomeça do nada</h3><p>O Arduino e o serviço agora se recuperam sozinhos e anotam o motivo. Rode <code>upson diagnostico</code> e veja <a href="diagnostico.html#travamentos">Se o Arduino travar</a>.</p>
 <h3>O display anima, mas não reage ao computador</h3><p>O serviço está parado e o Arduino assumiu sozinho. Rode <code>systemctl --user restart upson</code> e veja as mensagens com <code>journalctl --user -u upson -n 30</code>.</p>
-<h3>Quero o programa antigo do Arduino de volta</h3><p>O original, um tocador de melodias, foi salvo em <code>backup/</code>. Rode <code>./gravar-arduino.sh --restaurar</code>.</p></section>
+<h3>Quero o programa antigo do Arduino de volta</h3><p>O original, um tocador de melodias, foi salvo em <code>backup/</code>. Rode <code>upson gravar --restaurar</code>.</p></section>
 <footer>Fotos da sua placa. Os desenhos de fios e pinos foram feitos sobre elas.</footer>
 </main><script src="animacoes.js"></script><script src="comum.js"></script><script src="montagem.js"></script></body></html>

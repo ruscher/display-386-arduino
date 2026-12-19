@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Testa o programa do Arduino.
 
   teste_firmware.py              no Arduino virtual: não precisa da placa e confere também as correntes

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Teste do botão turbo como chave de desempenho, com um sistema de mentira. Não muda o perfil deste computador."""
 import sys
 import time

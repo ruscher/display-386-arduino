@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """O botão turbo muda o desempenho do computador: ligado = máximo, desligado = normal.
 
 Usa os perfis de energia do sistema (power-profiles-daemon, os mesmos do menu de energia), que não pedem senha a quem

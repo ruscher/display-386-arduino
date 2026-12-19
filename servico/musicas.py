@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Converte musicas.txt (RTTTL) em firmware/upson188/musicas.h (o do usuário, ~/.config/upson188/, se houver)."""
 import math
 import re

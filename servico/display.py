@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Conversa com o Arduino pela USB. Reconecta sozinho se o cabo for tirado."""
 import termios
 import threading
@@ -7,13 +9,24 @@ import serial
 from serial.tools import list_ports
 
 import animacoes
+import sobre
 
 # arrancar o cabo pode gerar termios.error, que NÃO é um OSError
 ERROS_USB = (OSError, serial.SerialException, termios.error)
-FIRMWARE = 4            # versão principal que este serviço entende
 NOME = "OK UPSON188"
 # na ordem de "enum Etapa" do firmware
 ETAPAS = ("início", "comando recebido", "botão turbo", "música", "sensores", "animação", "desenho", "relógio interno")
+
+
+def firmware_serve(versao):
+    """Mesma versão principal e no mínimo a secundária que o serviço usa (ex.: 4.4 serve para 4.4 e 4.9, não para 4.3 nem 5.0)."""
+    try:
+        principal, secundaria = (int(x) for x in versao.split(".")[:2])
+    except ValueError:
+        return False
+    return principal == sobre.FIRMWARE[0] and secundaria >= sobre.FIRMWARE[1]
+
+
 # Arduino original, clones CH340/CP2102/FTDI
 USB_CONHECIDOS = {0x2341: 3, 0x2A03: 3, 0x1A86: 2, 0x10C4: 1, 0x0403: 1}
 
@@ -120,7 +133,7 @@ class Display:
                         r = self._chama(4)
                     if r:
                         versao = (r.split() + ["?"])[2]
-                        if versao.split(".")[0] == str(FIRMWARE):
+                        if firmware_serve(versao):
                             self.porta, self.versao, self.ultimo_erro = porta, versao, ""
                             self.serie = numero_de_serie(porta) or self.serie
                             self.conexoes += 1
@@ -129,9 +142,9 @@ class Display:
                             self.partidas = self._conta_partidas()
                             return True
                         # os comandos e os números das animações mudaram: sairiam trocados
-                        motivo, espera = f"o programa gravado é de outra versão ({versao}); rode ./gravar-arduino.sh", 60
+                        motivo, espera = f"o programa gravado é de outra versão ({versao}); rode: upson gravar", 60
                     else:
-                        motivo = motivo or f"{porta} não respondeu; grave o programa com ./gravar-arduino.sh"
+                        motivo = motivo or f"{porta} não respondeu; grave o programa com: upson gravar"
                 except ERROS_USB as e:
                     motivo = f"não consegui abrir {porta}: {e}"
                 self._fecha_porta()

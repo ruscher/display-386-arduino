@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 /*
   Display UPSON 188 (gabinete 386/486) + Arduino Uno
   --------------------------------------------------

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Testa os diagnósticos com discos, sensores e mensagens do kernel de mentira. Não usa o Arduino nem estraga nada."""
 import os, sys, tempfile, time
 from pathlib import Path
@@ -88,6 +90,12 @@ s.novidades(); saida[0] += "sshd.service loaded failed failed X\n"; s.servicos_e
 saida[0] = ""; s.servicos_em = 0; s._servicos(); confere("serviço voltou", not nomes(s) and not s.falhas)
 d._roda = lambda *c: "exit-code\n" if "show" in c else "meu.service loaded failed failed X\n" if "--user" in c else ""
 s = nova(); s._servicos(); f = s.fazer("servico", "meu"); confere("serviço do usuário: comando com --user", "O meu terminou com erro" in f and "systemctl --user status meu." in f, f)
+# o systemd escreve o "-" do nome como \x2d: aparece legível, ignorar aceita os dois jeitos, e o comando usa o nome dele, entre aspas
+d._roda = lambda *c: "exit-code\n" if "show" in c else "app-nm\\x2dapplet@autostart.service loaded failed failed X\napp-picom@autostart.service loaded failed failed X\n" if "--user" in c else ""
+s = nova(); s._servicos(); f = s.fazer("servico", "app-nm-applet@autostart")
+confere("nome escapado do systemd fica legível", s.lista()[0]["detalhe"] == "app-nm-applet@autostart, app-picom@autostart" and "systemctl --user status 'app-nm\\x2dapplet@autostart'." in f, (s.lista(), f))
+s.a["ignorar_servicos"] = ["app-nm-applet@autostart", "app-picom@autostart.service"]; s.servicos_em = 0; s._servicos(); confere("...e ignorar aceita o nome legível", not nomes(s), s.lista())
+s.a["ignorar_servicos"] = ["app-nm\\x2dapplet@autostart"]; s.servicos_em = 0; s._servicos(); confere("...ou o escapado", s.lista()[0]["detalhe"] == "app-picom@autostart", s.lista())
 
 # ---- Arduino
 placa = lambda **k: {"ligado": 100, "causa": "reset", "travadas": 0, "onde": "música", "comando": "S", "usb": 5000, "usb_min": 5000, "reinicios": 0, **k}

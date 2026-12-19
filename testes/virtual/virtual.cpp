@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 /* Arduino virtual: roda o firmware de verdade (upson188.ino) ligado a um modelo eletrico da montagem.
    Cria uma porta serial de mentira (pty) e imprime o caminho dela. Comandos pela entrada padrao:
      tensao 3.3|5      alimentacao do display          resistor 0|330   em serie com cada barrinha

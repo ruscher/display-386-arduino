@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Simula defeitos na USB com uma placa de mentira: cabo arrancado, comando perdido, placa que reinicia ou trava."""
 import os, pty, sys, threading, time, tty
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "servico"))
-from display import Display
+from display import Display, firmware_serve
 
 PERDER = []          # o que fazer com os próximos comandos: "perde", "reinicia", "atrasa", "trava" ou
                      # "gravador": reiniciou e o comando caiu no optiboot, que espera mais 20 bytes
@@ -84,6 +86,8 @@ try:
     def arrancado(*_): raise termios.error(5, "Input/output error")
     d.serial.write = arrancado
     assert d.comando("N 5") is None and not d.conectado
+    # versões do firmware: a principal igual e a secundária no mínimo a dos letreiros do sistema (4.4)
+    assert [firmware_serve(v) for v in ("4.4", "4.9", "4.10", "4.3", "3.9", "5.0", "?", "4")] == [True] * 3 + [False] * 5
     print("reconexão ok:", *msgs, sep="\n  ")
 finally:
     os.unlink(LINK)

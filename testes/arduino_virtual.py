@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Compila e controla o Arduino virtual (testes/virtual): o firmware de verdade, sem precisar da placa."""
 import json
 import subprocess

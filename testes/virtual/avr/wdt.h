@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 // O vigia (watchdog) de mentira: avancaTempo(), em virtual.cpp, dispara a interrupcao; wdt_enable() dentro dela reinicia.
 #pragma once
 #include <cstdint>
