@@ -1,4 +1,5 @@
-# Confere o projeto a cada envio: firmware compila, arquivos gerados em dia, testes sem sessão gráfica e linters.
+# Confere o projeto a cada envio: firmware compila, arquivos gerados em dia, testes sem sessão gráfica, linters
+# e o pacote do Arch (pkgbuild/PKGBUILD) monta, passa no namcap e instala.
 # teste_servico.py e teste_detectores.py precisam de uma sessão gráfica de verdade: rode-os no computador.
 name: Testes
 
@@ -71,4 +72,35 @@ jobs:
       - name: Python (erros de verdade, não estilo)
         run: ruff check --no-cache --select F,E9,B006,B008,PLE servico bin/upson testes
       - name: Shell
-        run: shellcheck *.sh
+        run: |
+          shellcheck *.sh pkgbuild/upson188.install
+          shellcheck -s bash -e SC2034,SC2154,SC2164 pkgbuild/PKGBUILD
+
+  pacote:
+    name: Pacote do Arch (makepkg, namcap e instalação)
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    steps:
+      # o git antes do checkout: sem ele, o checkout vem sem .git e o makepkg não acha os commits
+      - name: Dependências do PKGBUILD
+        run: |
+          pacman -Syu --noconfirm --needed git namcap avr-gcc avr-libc python python-pyserial python-xlib \
+            python-gobject at-spi2-core libpulse glib2 systemd avrdude xdg-utils bash
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: makepkg (com o check)
+        run: |
+          useradd -m construtor
+          chown -R construtor "$GITHUB_WORKSPACE"
+          cd pkgbuild
+          sudo -u construtor env UPSON_SOURCE="git+file://$GITHUB_WORKSPACE" makepkg --noconfirm
+      - name: namcap
+        run: namcap pkgbuild/PKGBUILD pkgbuild/upson188-*.pkg.tar.zst
+      - name: Instala e confere
+        run: |
+          pacman -U --noconfirm pkgbuild/upson188-*.pkg.tar.zst
+          upson --help >/dev/null
+          sudo -u construtor upson config
+          udevadm verify /usr/lib/udev/rules.d/70-upson188.rules
+          systemd-analyze --user verify /usr/lib/systemd/user/upson.service || true

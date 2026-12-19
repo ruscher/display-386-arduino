@@ -8,6 +8,11 @@ __pycache__/
 # Compilações avulsas do firmware
 build/
 
+# O que o makepkg deixa em pkgbuild/
+/pkgbuild/*
+!/pkgbuild/PKGBUILD
+!/pkgbuild/upson188.install
+
 # Editores e sistema
 .vscode/
 .idea/

@@ -5,11 +5,15 @@
   teste_firmware.py --placa      no Arduino de verdade. Antes, SOLTE os fios das barrinhas e pare o serviço
                                  (systemctl --user stop upson). Nada é gravado na EEPROM.
 """
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import serial
+
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="upson-sem-config-")     # as músicas do projeto, não as do usuário
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "servico"))
 import animacoes as an

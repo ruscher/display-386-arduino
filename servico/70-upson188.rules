@@ -1,0 +1,11 @@
+# Display UPSON 188: quem está sentado no computador pode conversar com o Arduino e gravá-lo, sem entrar no
+# grupo uucp (a ACL vale só para a sessão ativa). As mesmas placas que o serviço procura (display.py,
+# USB_CONHECIDOS): Arduino original e clones com CH340, CP2102 ou FTDI. Antes do 73-seat-late.rules.
+ACTION=="remove", GOTO="upson188_fim"
+SUBSYSTEM!="tty", GOTO="upson188_fim"
+ATTRS{idVendor}=="2341", TAG+="uaccess"
+ATTRS{idVendor}=="2a03", TAG+="uaccess"
+ATTRS{idVendor}=="1a86", TAG+="uaccess"
+ATTRS{idVendor}=="10c4", TAG+="uaccess"
+ATTRS{idVendor}=="0403", TAG+="uaccess"
+LABEL="upson188_fim"

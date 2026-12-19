@@ -1,0 +1,69 @@
+# Maintainer: Rafael Ruscher <rruscher@gmail.com>
+#
+# Display UPSON 188: o display de sete segmentos dos gabinetes 386/486, ligado a
+# um Arduino Uno, mostrando o que o computador faz (downloads, temperatura,
+# música, jogos, erros) e tocando no speaker. Feito para o Big WindowMaker (X11
+# e Wayland), serve em qualquer Arch ou Manjaro.
+#
+# O programa do Arduino vem pronto (compilado aqui com o avr-gcc e o núcleo
+# Arduino AVR); gravar só precisa do avrdude: upson gravar. Para compilar a
+# cópia local, com o que ainda não tem tag:
+#   UPSON_SOURCE="git+file://$PWD/.." makepkg
+
+pkgname=upson188
+pkgver=1.0.0
+pkgrel=1
+_nucleo=1.8.8
+pkgdesc='Display UPSON 188 dos gabinetes 386/486 com Arduino Uno: mostra e toca o que o computador está fazendo'
+arch=('any')
+url='https://github.com/ruscher/display-386-arduino'
+# o núcleo Arduino AVR, que vai junto para recompilar com outras músicas, é LGPL
+license=('GPL-3.0-or-later' 'LGPL-2.1-or-later')
+depends=(
+	'python>=3.12'    # o serviço (upsond) e o comando upson
+	'python-pyserial' # conversa com o Arduino
+	'python-xlib'     # janelas, inatividade e tela cheia na sessão X11
+	'python-gobject'  # barras de progresso dentro das janelas (AT-SPI)
+	'at-spi2-core'
+	'libpulse'        # pactl e parec: música, filmes, microfone e volume
+	'glib2'           # gdbus: aviso na tela ao apertar o botão turbo
+	'systemd'         # o serviço do usuário; busctl e journalctl (desligar, suspender, diagnóstico)
+	'avrdude'         # upson gravar
+	'xdg-utils'       # upson painel
+	'bash'
+)
+optdepends=(
+	'power-profiles-daemon: o botão turbo troca o perfil de energia (desempenho máximo ou equilibrado)'
+	'avr-gcc: recompilar o programa do Arduino depois de mudar as músicas (upson config editar)'
+	'avr-libc: idem'
+)
+makedepends=('git' 'avr-gcc' 'avr-libc')
+# make check: os testes da CI (o Arduino virtual é compilado com o g++)
+checkdepends=('gcc')
+install=upson188.install
+source=("$pkgname::${UPSON_SOURCE:-git+$url.git#tag=v$pkgver}"
+	"ArduinoCore-avr-$_nucleo.tar.gz::https://github.com/arduino/ArduinoCore-avr/archive/refs/tags/$_nucleo.tar.gz")
+sha256sums=('SKIP'
+	'e37de8a50ccf3a6a43aee2d482c066519ec05fb7fff63f57fd9daf0fd238b808')
+
+prepare() {
+	# A versão do PKGBUILD precisa ser a do projeto (Makefile).
+	local v
+	v=$(sed -n 's/^VERSION *= *//p' "$pkgname/Makefile")
+	if [[ ${v} != "${pkgver}" ]]; then
+		echo "o Makefile diz ${v}, mas pkgver=${pkgver}" >&2
+		return 1
+	fi
+}
+
+build() {
+	make -C "$pkgname" NUCLEO="$srcdir/ArduinoCore-avr-$_nucleo"
+}
+
+check() {
+	make -C "$pkgname" check
+}
+
+package() {
+	make -C "$pkgname" NUCLEO="$srcdir/ArduinoCore-avr-$_nucleo" DESTDIR="$pkgdir" install
+}

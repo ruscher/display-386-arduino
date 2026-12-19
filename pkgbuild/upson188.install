@@ -1,0 +1,34 @@
+# shellcheck shell=bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# O serviço é do usuário (systemctl --user): o pacote não liga nada sozinho.
+# A regra do udev (70-upson188.rules) vale para o Arduino já ligado depois de
+# relido; o hook do udev só recarrega as regras.
+
+_upson_rele_arduino() {
+	command -v udevadm >/dev/null 2>&1 || return 0
+	# só as portas USB-serial: os terminais e as portas da placa-mãe não têm nada com isso
+	udevadm trigger --action=change --subsystem-match=tty --sysname-match='ttyACM*' --sysname-match='ttyUSB*' 2>/dev/null
+	return 0
+}
+
+post_install() {
+	_upson_rele_arduino
+	cat <<'EOF'
+:: Display UPSON 188, para cada usuário que vai usar:
+   1. Com o Arduino na USB, grave o programa:  upson gravar
+   2. Ligue o serviço:  systemctl --user enable --now upson
+   3. Monte e calibre pelo tutorial:  upson painel  (http://localhost:8188)
+   Para mudar as opções ou as músicas:  upson config editar
+   Usava o ./instalar.sh da pasta do projeto? Antes, rode lá: ./instalar.sh --desinstalar
+EOF
+}
+
+post_upgrade() {
+	_upson_rele_arduino
+	echo ':: upson188: reinicie o serviço (systemctl --user restart upson) e, se o programa do Arduino mudou, rode: upson gravar'
+}
+
+post_remove() {
+	echo ':: upson188: desligue o serviço de cada usuário: systemctl --user disable --now upson'
+}

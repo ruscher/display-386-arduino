@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Converte musicas.txt (RTTTL) em firmware/upson188/musicas.h."""
+"""Converte musicas.txt (RTTTL) em firmware/upson188/musicas.h (o do usuário, ~/.config/upson188/, se houver)."""
 import math
 import re
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+import caminhos
+
+RAIZ = caminhos.RAIZ
 EVENTOS = ("cpu_quente", "concluido")     # avisos do computador: uma música cada um, ou nenhuma
 TOM = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11, "h": 11}
 NOTA = re.compile(r"^(\d+)?([a-hp])(#)?(\.)?(\d)?(\.)?$")
@@ -37,10 +39,10 @@ def rtttl(linha):
     return nome, saida
 
 
-def ler(caminho=RAIZ / "musicas.txt"):
-    """Devolve ({nome: notas}, {'turbo_ligado': ([nomes], número), ..., 'concluido': nome ou None, ...}, volume)."""
+def ler(caminho=None):
+    """Lê o musicas.txt do usuário (ou o do projeto). Devolve ({nome: notas}, {'turbo_ligado': ([nomes], número), ..., 'concluido': nome ou None, ...}, volume)."""
     musicas, eventos, ajustes = {}, dict.fromkeys(EVENTOS), {"volume": 90, "oitava": "auto"}
-    for linha in caminho.read_text().splitlines():
+    for linha in (caminho or caminhos.do_usuario("musicas.txt")).read_text().splitlines():
         linha = linha.strip()
         if not linha or linha.startswith("#"):
             continue
@@ -98,8 +100,10 @@ def gerar_h():
 
 
 if __name__ == "__main__":
+    # musicas.py [SAIDA]: sem SAIDA, o do projeto. O pacote não muda /usr/share: recompila numa cópia
+    saida = Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ / "firmware/upson188/musicas.h"
     try:
-        (RAIZ / "firmware/upson188/musicas.h").write_text(gerar_h())
+        saida.write_text(gerar_h())
     except (OSError, ValueError) as e:
         sys.exit(str(e))
     print("músicas:", ", ".join(ler()[0]))

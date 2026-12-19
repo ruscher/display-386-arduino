@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import animacoes
+import caminhos
 import detectores
 import diagnostico
 import musicas
@@ -98,7 +99,9 @@ def avisar(msg):
     print(msg, flush=True)
 
 
-def ler_config(caminho=RAIZ / "config.toml"):
+def ler_config(caminho=None):
+    """O config.toml do usuário (ou o do projeto), por cima dos valores padrão."""
+    caminho = caminho or caminhos.do_usuario("config.toml")
     c = json.loads(json.dumps(PADRAO))
     try:
         lido = tomllib.loads(caminho.read_text())

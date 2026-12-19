@@ -24,6 +24,8 @@ Uso:
   upson lista                   nomes das animações
   upson demo                    mostra todas as animações, uma a uma
   upson painel                  abre o tutorial, o simulador e a calibração
+  upson gravar                  grava o programa no Arduino (--compilar: só compila; --restaurar: o original)
+  upson config                  onde ficam o config.toml e o musicas.txt, e como editar
   upson NOME                    fica nessa animação (hello, bye, pingue, jogando, filme, carinha, roleta, ocioso...)
 
 Em scripts:  for i in $(seq 0 100); do upson progresso $i; sleep 0.1; done   # no 100, comemora sozinho
@@ -43,9 +45,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
+RAIZ = Path(__file__).resolve().parent.parent      # /usr/bin/upson é um atalho: resolve() acha a pasta de verdade
+sys.path.insert(0, str(RAIZ / "servico"))
+import caminhos  # noqa: E402
 try:
-    PORTA = tomllib.loads((RAIZ / "config.toml").read_text()).get("porta_http", 8188)
+    PORTA = tomllib.loads(caminhos.do_usuario("config.toml").read_text()).get("porta_http", 8188)
 except (OSError, tomllib.TOMLDecodeError):
     PORTA = 8188
 URL = f"http://127.0.0.1:{PORTA}"
@@ -196,7 +200,6 @@ def bipes_por_extenso(codigo):
 
 
 def codigos():
-    sys.path.insert(0, str(RAIZ / "servico"))
     from diagnostico import CODIGOS
     return CODIGOS.values()
 
@@ -226,6 +229,24 @@ def mostra_diagnostico():
     return len(achados) > 0
 
 
+def config(args):
+    """Mostra os arquivos em uso; 'upson config editar' os abre. Os do pacote (só leitura) vão antes para ~/.config/upson188."""
+    for nome in ("config.toml", "musicas.txt"):
+        em_uso = caminhos.do_usuario(nome)
+        if args[:1] == ["editar"] and not os.access(em_uso, os.W_OK):
+            caminhos.CONFIG.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(em_uso, caminhos.CONFIG / nome)
+            em_uso = caminhos.CONFIG / nome
+            print(f"Copiei {nome} para {em_uso}")
+        print(f"{nome}: {em_uso}")
+    if args[:1] == ["editar"]:
+        sys.stdout.flush()
+        subprocess.run(["xdg-open", str(caminhos.do_usuario("config.toml").parent)])
+    print("Depois de mudar o config.toml: systemctl --user restart upson. "
+          "Depois de mudar as músicas: upson gravar (precisa do avr-gcc e da avr-libc, se instalou pelo pacote).")
+    return 0
+
+
 def principal(args):
     if not args or args[0] in ("-h", "--help", "ajuda"):
         print(__doc__)
@@ -235,6 +256,10 @@ def principal(args):
         return rodar(resto[1:] if resto[:1] == ["--"] else resto)
     if c == "painel":
         return subprocess.run(["xdg-open", f"http://localhost:{PORTA}"]).returncode
+    if c == "gravar":
+        return subprocess.run([str(RAIZ / "gravar-arduino.sh"), *resto]).returncode
+    if c == "config":
+        return config(resto)
     if c in ("progresso", "numero", "brilho", "volume"):
         try:
             api({"acao": c, "valor": int(resto[0])})

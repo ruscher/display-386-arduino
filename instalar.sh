@@ -6,6 +6,11 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$RAIZ"
 UNIDADE="$HOME/.config/systemd/user/upson.service"
+if [[ -f /usr/lib/systemd/user/upson.service && ${1:-} != --desinstalar ]]; then
+  echo "O pacote upson188 já está instalado: use o dele (upson gravar; systemctl --user enable --now upson)." >&2
+  echo "Para usar esta pasta mesmo assim, remova o pacote antes: sudo pacman -R upson188" >&2
+  exit 1
+fi
 ATALHO="$HOME/.local/bin/upson"
 MARCA="# upson: comandos em ~/.local/bin"
 
@@ -66,6 +71,7 @@ if [[ ${1:-} == --sem-gravar ]]; then echo "   pulado"; else
 echo "4/5 Serviço do usuário"
 mkdir -p "$(dirname "$UNIDADE")" "$(dirname "$ATALHO")"
 modelo="$(<servico/upson.service.modelo)"
+modelo="${modelo//@PYTHON@/"$RAIZ/ferramentas/venv/bin/python"}"
 printf '%s\n' "${modelo//@RAIZ@/"$RAIZ"}" > "$UNIDADE"
 systemctl --user daemon-reload
 systemctl --user enable -q upson

@@ -17,6 +17,8 @@ import arduino_virtual
 
 RAIZ, PORTA = Path(__file__).resolve().parent.parent, 8199
 os.environ.pop("NO_AT_BRIDGE", None)
+# o config.toml e o musicas.txt são os da cópia de teste, nunca os do usuário (~/.config/upson188)
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="upson-sem-config-")
 falhas = total = 0
 
 
@@ -340,6 +342,11 @@ try:
                                ("vazio", "# nada\n", ("Linux", "")), ("quebrado", 'NAME="sem fim\n', ("Linux", ""))):
         (T / nome_).write_text(texto_); confere(f"os-release {nome_}", upsond.nomes_do_sistema((T / nome_,)) == esp, upsond.nomes_do_sistema((T / nome_,)))
     confere("sem os-release: Linux", upsond.nomes_do_sistema((T / "nao-existe",)) == ("Linux", ""))
+    import caminhos
+    confere("sem cópia do usuário, vale o config.toml do projeto", caminhos.do_usuario("config.toml") == caminhos.RAIZ / "config.toml")
+    caminhos.CONFIG.mkdir(parents=True, exist_ok=True); (caminhos.CONFIG / "config.toml").write_text("brilho = 7\n")
+    confere("a cópia do usuário (~/.config/upson188) vale no lugar", upsond.ler_config()["brilho"] == 7, upsond.ler_config()["brilho"])
+    (caminhos.CONFIG / "config.toml").unlink()
     longo = an.nome_livre("W" * 40); confere("nome comprido é cortado para caber na EEPROM", len(longo) == an.NOME_MAX and longo[0] == longo[-1] == 0, len(longo))
     confere("nome sem nada desenhável fica vazio", an.nome_livre("~~~") == [])
     confere("a duração conta o nome", an.duracao("sistema", 1, [an.nome_livre("Big WindowMaker"), []]) > an.duracao("sistema") + 5)

@@ -17,6 +17,20 @@ Também faz o **diagnóstico do computador**, no estilo dos bipes das placas-mã
 
 ## Instalação
 
+**Pelo pacote** (Arch, Manjaro, BigLinux): o pacote `upson188` traz todas as dependências e o programa do Arduino já compilado.
+
+```sh
+git clone https://github.com/ruscher/display-386-arduino.git
+cd display-386-arduino/pkgbuild
+makepkg -si
+upson gravar                              # com o Arduino na USB
+systemctl --user enable --now upson
+```
+
+Instalado assim, o programa fica em `/usr/share/upson188`. Para mudar as opções ou as músicas, `upson config editar` copia o `config.toml` e o `musicas.txt` para `~/.config/upson188/`, que passam a valer. Músicas novas precisam do `avr-gcc` e da `avr-libc` para o `upson gravar` recompilar.
+
+**Na pasta do projeto**, em qualquer distribuição:
+
 ```sh
 git clone https://github.com/ruscher/display-386-arduino.git
 cd display-386-arduino
@@ -34,10 +48,11 @@ Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a po
 |---|---|
 | `./instalar.sh` | Instala tudo nesta pasta, grava o Arduino e liga o serviço. Rode de novo se mudar a pasta de lugar |
 | `./instalar.sh --desinstalar` | Remove o serviço e o comando `upson` |
-| `./gravar-arduino.sh` | Grava de novo, depois de mudar animações ou músicas. Com mais de uma placa na USB, diga qual em `porta` no `config.toml` |
+| `./gravar-arduino.sh` ou `upson gravar` | Grava de novo, depois de mudar animações ou músicas. Com mais de uma placa na USB, diga qual em `porta` no `config.toml` |
 | `./gravar-arduino.sh --compilar` | Só confere se compila, sem o Arduino ligado |
 | `./gravar-arduino.sh --restaurar` | Devolve o programa que estava no Arduino (tocador de melodias) |
 | `./corrigir-samba.sh` | Conserta o alerta A4 do `nmb` (Samba) quando a internet vem do celular; `--desfazer` volta atrás. Pede a senha |
+| `upson config` | Mostra qual `config.toml` e qual `musicas.txt` estão valendo (`upson config editar` para mudar) |
 | `upson diagnostico` | Confere o computador e o Arduino agora, e diz o que fazer |
 | `upson --help` | Controle pelo terminal |
 
@@ -54,6 +69,8 @@ Sem o serviço rodando, abra `tutorial/index.html` direto no navegador (só a po
 | `testes/` | Veja abaixo |
 | `images/` | Fotos usadas no tutorial |
 | `ferramentas/` | Compilador e bibliotecas (baixados pelo `instalar.sh`, fora do git) |
+| `pkgbuild/` | O pacote do Arch (`makepkg -si`) |
+| `Makefile`, `firmware/Makefile` | O que o pacote compila e instala; o firmware compila com o `avr-gcc`, sem o arduino-cli |
 | `backup/` | Programa original do Arduino |
 
 ## Ligações

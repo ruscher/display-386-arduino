@@ -3,7 +3,7 @@ Description=Display UPSON 188 (Arduino) do Big WindowMaker
 StartLimitIntervalSec=0
 
 [Service]
-ExecStart="@RAIZ@/ferramentas/venv/bin/python" "@RAIZ@/servico/upsond.py"
+ExecStart="@PYTHON@" "@RAIZ@/servico/upsond.py"
 Restart=on-failure
 RestartSec=5
 # o serviço dá sinal de vida várias vezes por minuto; calado por 2 minutos, está travado: recomeça
