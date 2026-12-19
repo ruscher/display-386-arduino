@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 // Arduino de mentira: compila o upson188.ino de verdade no PC. Veja virtual.cpp.
 #pragma once
 #include <algorithm>

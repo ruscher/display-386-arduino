@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 # Conserta o alerta "A4: nmb" e tira 1min30 da partida do computador.
 # O nmb (nome do computador na rede do Windows) espera a rede antes de dizer que está pronto. Quando a internet vem do
 # celular pela USB, não há rede na partida: em 90 s o systemd desiste e o mata, e o smb e o resto da partida ficam parados.

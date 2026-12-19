@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 "use strict";
 /* Peças usadas por todas as páginas: desenho do display, fotos com fios e conversa com o serviço. */
 const NS = "http://www.w3.org/2000/svg";
@@ -47,8 +49,17 @@ const NOME_MARCA = 0x8000;
 /* false se a animação mostra um nome do sistema que não veio (o show a pula, como o firmware) */
 const animacaoPronta = n => UPSON.animacoes[n].q.every(([m]) => !(m & NOME_MARCA) || (UPSON.nomes[m & 1] || []).length >= 3);
 /* Os nomes do sistema vêm do serviço; aberta como arquivo, a página fica com os de animacoes.js */
-if (typeof UPSON !== "undefined" && location.protocol.startsWith("http"))
-  fetch("/api/estado").then(r => r.json()).then(e => { if (Array.isArray(e.nomes)) UPSON.nomes = e.nomes; }).catch(() => { });
+/* Créditos no pé de todas as páginas; a versão vem do serviço */
+const creditos = document.createElement("footer");
+creditos.className = "creditos";
+creditos.innerHTML = 'UPSON 188 <span class="versao"></span>· feito por Rafael Ruscher · ' +
+  '<a href="https://github.com/ruscher/display-386-arduino">código-fonte</a> · software livre (GPL-3.0)';
+document.body.append(creditos);
+if (location.protocol.startsWith("http"))
+  fetch("/api/estado").then(r => r.json()).then(e => {
+    if (typeof UPSON !== "undefined" && Array.isArray(e.nomes)) UPSON.nomes = e.nomes;
+    if (e.versao) creditos.querySelector(".versao").textContent = e.versao + " ";
+  }).catch(() => { });
 class Motor {
   constructor(tela) {
     this.tela = tela; this.nivel = new Array(BARRINHAS).fill(0); this.alvo = 0; this.t = 1; this.saco = []; this.temp = null; this.conta = 0;

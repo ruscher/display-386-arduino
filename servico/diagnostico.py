@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Saúde do computador, no estilo dos códigos de bipe das placas-mãe antigas.
 
 Cada problema tem um código: "A" (alerta) toca só bipes curtos; "F" (falha grave) toca um longo antes. O número do
@@ -5,6 +7,7 @@ código é o número de bipes curtos. Um único bipe curto quer dizer "tudo cert
 Nada aqui precisa de senha de administrador, e nada é consertado sozinho: só se avisa."""
 import os
 import re
+import shlex
 import threading
 import time
 from collections import deque, namedtuple
@@ -50,6 +53,11 @@ def bipes(nome):
     return int(codigo[0] == "F"), int(codigo[1])
 
 
+def legivel(unidade):
+    """O systemd escreve alguns caracteres do nome assim: "app-nm\\x2dapplet" é o "app-nm-applet"."""
+    return re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), unidade)
+
+
 def grave(nome):
     return CODIGOS[nome].codigo[0] == "F"
 
@@ -91,7 +99,7 @@ class Saude:
         self.placa = None          # última leitura da saúde do Arduino
         self.usb_normal = 0
         self.servicos_em = 0.0
-        self.falhas = {}           # serviço -> (é do usuário?, motivo)
+        self.falhas = {}           # serviço -> (é do usuário?, motivo, nome da unidade para o systemctl)
         if escutar:
             self.cmd = ["journalctl", "-b", "-f", "-o", "cat", "-n", "all" if ao_entrar else "0", "--since", "-10min",
                         "_TRANSPORT=kernel", "+", "SYSLOG_IDENTIFIER=systemd-coredump"]
@@ -168,9 +176,10 @@ class Saude:
         qual = detalhe.split(", ")[0]
         if nome != "servico" or qual not in self.falhas:
             return conselho
-        usuario, motivo = self.falhas[qual]
+        usuario, motivo, unidade = self.falhas[qual]
         motivo = f"O {qual} {MOTIVOS[motivo]}. " if motivo in MOTIVOS else ""
-        return motivo + conselho.replace("systemctl status NOME", f"systemctl {'--user ' if usuario else ''}status {qual}").replace("o nome em", f'"{qual}" em')
+        return motivo + conselho.replace("systemctl status NOME", f"systemctl {'--user ' if usuario else ''}status {shlex.quote(unidade)}") \
+            .replace("o nome em", f'"{qual}" em')
 
     # ------------------------------------------------------------ medidas
     def verificar(self):
@@ -241,12 +250,13 @@ class Saude:
             return
         self.servicos_em = time.monotonic() + 60
         falhas = {}
-        ignorar = {n.removesuffix(".service") for n in self.a["ignorar_servicos"]}
+        ignorar = {legivel(n.removesuffix(".service")) for n in self.a["ignorar_servicos"]}
         for de in ((), ("--user",)):
             for l in _roda("systemctl", *de, "list-units", "--failed", "--plain", "--no-legend").splitlines():
-                nome = l.split()[0].removesuffix(".service") if l.strip() else ""
+                unidade = l.split()[0].removesuffix(".service") if l.strip() else ""
+                nome = legivel(unidade)
                 if nome and nome not in ignorar:
-                    porque = self.falhas.get(nome) or (bool(de), _roda("systemctl", *de, "show", "-p", "Result", "--value", "--", l.split()[0]).strip())
+                    porque = self.falhas.get(nome) or (bool(de), _roda("systemctl", *de, "show", "-p", "Result", "--value", "--", l.split()[0]).strip(), unidade)
                     falhas[nome] = porque
         self.falhas, falhos = falhas, list(falhas)
         antes = self.ativos.get("servico")

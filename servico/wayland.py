@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Cliente Wayland mínimo, só com o que o serviço precisa: a lista de janelas e há quanto tempo ninguém mexe no
 mouse ou teclado. Fala o protocolo direto no soquete, sem bibliotecas. Serve para wlmaker, labwc, sway e outros."""
 import os

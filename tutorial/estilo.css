@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later | Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com> */
 :root{--fundo:#f4f6f1;--papel:#fff;--tinta:#1b2420;--fraca:#59665f;--linha:#d3dbd3;--placa:#0b6b45;--placa-clara:#e2f1e8;--aviso:#8a4b00;--aviso-f:#fff1dc;--perigo:#a3201b;--perigo-f:#fde8e6}
 @media (prefers-color-scheme:dark){:root{--fundo:#121815;--papel:#1b2420;--tinta:#e7eee9;--fraca:#a3b1a9;--linha:#34423a;--placa:#4fd197;--placa-clara:#17382a;--aviso:#ffc77d;--aviso-f:#3a2a12;--perigo:#ff9d96;--perigo-f:#431c1a}}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -37,3 +38,4 @@ button[aria-pressed=true]{background:var(--placa-clara);border-color:var(--placa
 .grande{font-size:20px;font-weight:600}
 input[type=range]{width:min(320px,100%);accent-color:#0b6b45}input[type=number],select{font:inherit;padding:6px 8px;border:1px solid var(--linha);border-radius:6px;background:var(--papel);color:var(--tinta)}input[type=number]{font:inherit;width:90px;padding:6px 8px;border:1px solid var(--linha);border-radius:6px;background:var(--papel);color:var(--tinta)}
 footer{color:var(--fraca);font-size:15px;padding:10px 0 50px}
+footer.creditos{max-width:1060px;margin:0 auto;padding:14px 20px 40px;border-top:1px solid var(--linha);text-align:center}

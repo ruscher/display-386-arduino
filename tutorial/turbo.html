@@ -1,4 +1,6 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later | Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com> -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Botão turbo e música</title><link rel="stylesheet" href="estilo.css"></head><body data-ritmo="700">
 <nav class="topo"><div><a href="index.html">Montagem</a><a href="calibrar.html">Calibração</a><a href="turbo.html" aria-current="page">Turbo e música</a><a href="diagnostico.html">Diagnóstico</a><a href="simulador.html">Simulador</a><span id="estado"></span></div></nav>
 <header class="topo"><h1>Botão turbo e música</h1><p>Turbo ligado: 133, com Star Wars e Smooth Criminal se alternando. Turbo desligado: 66, com Walk of Life e Money for Nothing. Se o processador chegar a 80&nbsp;°C, toca Thriller. São quatro fios, sem resistores e sem protoboard.</p></header>
@@ -41,7 +43,7 @@
 <p><b>O que esperar.</b> O ganho é pequeno e só pode aparecer em tarefas curtas, com o computador folgado. Com ele já ocupado, os dois modos são iguais, porque o normal também sobe para a velocidade máxima.</p>
 <p>Para mudar, na seção <code>[turbo]</code> do <code>config.toml</code>: <code>desempenho = false</code> deixa o botão só com a música; <code>notificar = false</code> tira a notificação; <code>perfil_desligado = "power-saver"</code> usa o modo econômico no lugar do normal. Depois: <code>systemctl --user restart upson</code>.</p></section>
 
-<section><h2>Trocar as músicas</h2><p>As músicas ficam em <code>musicas.txt</code>, no formato RTTTL dos toques de celular. Nas linhas <code>turbo_ligado</code> e <code>turbo_desligado</code>, ponha uma ou mais músicas, que se alternam a cada toque, e o número do display. As linhas <code>concluido</code> (Tema da Vitória) e <code>cpu_quente</code> são as músicas de quando algo termina e do processador quente; apague uma delas para ficar em silêncio. Os bipes de problema são outra coisa: veja <a href="diagnostico.html">Diagnóstico</a>. Depois, rode <code>./gravar-arduino.sh</code>.</p>
+<section><h2>Trocar as músicas</h2><p>As músicas ficam em <code>musicas.txt</code> (abra com <code>upson config editar</code>), no formato RTTTL dos toques de celular. Nas linhas <code>turbo_ligado</code> e <code>turbo_desligado</code>, ponha uma ou mais músicas, que se alternam a cada toque, e o número do display. As linhas <code>concluido</code> (Tema da Vitória) e <code>cpu_quente</code> são as músicas de quando algo termina e do processador quente; apague uma delas para ficar em silêncio. Os bipes de problema são outra coisa: veja <a href="diagnostico.html">Diagnóstico</a>. Depois, rode <code>upson gravar</code>.</p>
 <pre>upson tocar                   # lista as músicas
 upson tocar moneyfornothing
 upson parar

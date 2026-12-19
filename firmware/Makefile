@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 #
 # Compila o programa do Arduino Uno sem o arduino-cli: só o avr-gcc, a avr-libc
 # e o núcleo Arduino AVR (https://github.com/arduino/ArduinoCore-avr), com as

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 "use strict";
 new Motor(criaDisplay($("#visor")));
 const figura = (id, w, h, legenda) => { const f = $(id), s = svg("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": legenda }); f.append(s); const c = document.createElement("figcaption"); c.textContent = legenda; f.append(c); return s; };

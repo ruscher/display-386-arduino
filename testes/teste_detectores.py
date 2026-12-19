@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Testa os detectores com programas de verdade (abre janelas do zenity/yad por alguns segundos)."""
 import os, subprocess, sys, tempfile, time
 from pathlib import Path

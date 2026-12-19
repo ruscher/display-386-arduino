@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Descobre o que o Big WindowMaker está fazendo, sem precisar mudar nenhum programa.
 
 Cada detector devolve None ou (estado, progresso), com progresso de 0 a 100 ou None.

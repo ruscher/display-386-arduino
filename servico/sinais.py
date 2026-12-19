@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Sinais do sistema: som tocando, microfone, volume, avisos na tela, USB, rede e o desligamento.
 
 Tudo fica neste computador: do som só sai a altura das barras, e dos avisos só se guarda o tipo (erro ou mensagem)."""

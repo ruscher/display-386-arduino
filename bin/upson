@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Controla o display UPSON 188.
 
 Uso:
@@ -26,6 +28,7 @@ Uso:
   upson painel                  abre o tutorial, o simulador e a calibração
   upson gravar                  grava o programa no Arduino (--compilar: só compila; --restaurar: o original)
   upson config                  onde ficam o config.toml e o musicas.txt, e como editar
+  upson versao                  versão, créditos e licença
   upson NOME                    fica nessa animação (hello, bye, pingue, jogando, filme, carinha, roleta, ocioso...)
 
 Em scripts:  for i in $(seq 0 100); do upson progresso $i; sleep 0.1; done   # no 100, comemora sozinho
@@ -48,6 +51,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent      # /usr/bin/upson é um atalho: resolve() acha a pasta de verdade
 sys.path.insert(0, str(RAIZ / "servico"))
 import caminhos  # noqa: E402
+import sobre  # noqa: E402
 try:
     PORTA = tomllib.loads(caminhos.do_usuario("config.toml").read_text()).get("porta_http", 8188)
 except (OSError, tomllib.TOMLDecodeError):
@@ -250,8 +254,18 @@ def config(args):
 def principal(args):
     if not args or args[0] in ("-h", "--help", "ajuda"):
         print(__doc__)
+        print(f"UPSON 188 {sobre.VERSAO}, por {sobre.AUTOR} <{sobre.EMAIL}>. {sobre.SITE}")
         return 0
     c, resto = args[0], args[1:]
+    if c in ("versao", "--version", "-V"):
+        print(sobre.texto())
+        try:
+            e = api()
+            if e.get("firmware"):
+                print(f"No Arduino agora: firmware {e['firmware']}")
+        except (SemServico, Demorou, SystemExit):
+            pass
+        return 0
     if c == "rodar":
         return rodar(resto[1:] if resto[:1] == ["--"] else resto)
     if c == "painel":

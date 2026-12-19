@@ -1,4 +1,6 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later | Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com> -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Diagnóstico: bipes e códigos do display UPSON 188</title><link rel="stylesheet" href="estilo.css"></head><body data-ritmo="2000">
 <nav class="topo"><div><a href="index.html">Montagem</a><a href="calibrar.html">Calibração</a><a href="turbo.html">Turbo e música</a><a href="diagnostico.html" aria-current="page">Diagnóstico</a><a href="simulador.html">Simulador</a><span id="estado"></span></div></nav>
 <header class="topo"><h1>Diagnóstico por bipes</h1><p>O display avisa quando algo vai mal no computador: mostra um código, toca o mesmo número de bipes e passa o nome do problema.</p></header>
@@ -46,7 +48,7 @@ journalctl --user -u upson --since today   # todas as mensagens de hoje</pre>
 <tr><td>“reiniciou no meio do uso”</td><td>Mau contato no cabo USB, ou um fio encostando no RESET ou no GND</td></tr>
 <tr><td>“a energia da USB caiu”</td><td>Porta fraca ou hub sem fonte: use uma porta da parte de trás do gabinete</td></tr>
 <tr><td>“travou em: música”</td><td>Ruído do speaker: confira se ele está só em D9 e D10 e afaste os fios dele dos outros</td></tr>
-<tr><td>“travou em: relógio interno”</td><td>Não deveria mais acontecer: era o defeito que deixava o Arduino mudo durante as músicas, corrigido na versão 4.2. Se aparecer, grave o programa de novo com <code>./gravar-arduino.sh</code></td></tr>
+<tr><td>“travou em: relógio interno”</td><td>Não deveria mais acontecer: era o defeito que deixava o Arduino mudo durante as músicas, corrigido na versão 4.2. Se aparecer, grave o programa de novo com <code>upson gravar</code></td></tr>
 <tr><td>Muitos comandos repetidos</td><td>Cabo USB ruim ou comprido demais</td></tr></tbody></table></div></section>
 
 <section id="nmb"><h2>A4 com “nmb”: o caso mais comum</h2>
@@ -108,7 +110,7 @@ aoMudarEstado.push((s, e) => {
   const p = s.diagnosticos, b = s.placa;
   sinal("s-geral", p.length ? p.map(x => x.codigo).join(", ") : "Nenhum", p.length ? "nao" : "sim");
   sinal("s-temp", s.temperatura === null ? "Sem sensor" : s.temperatura + " °C", s.estado === "quente" ? "nao" : "sim");
-  sinal("s-placa", !s.conectado ? "Desconectado" : !b ? "Conectado" : `USB ${(b.usb / 1000).toFixed(1).replace(".", ",")} V, travou ${b.travadas}x`, !s.conectado || b && b.travadas ? "nao" : "sim");
+  sinal("s-placa", !s.conectado ? "Desconectado" : !b ? "Conectado" : `USB ${(b.usb / 1000).toFixed(1).replace(".", ",")} V, ${b.travadas ? `travou ${b.travadas} ${b.travadas > 1 ? "vezes" : "vez"}` : "nunca travou"}`, !s.conectado || b && b.travadas ? "nao" : "sim");
   $("#lista").replaceChildren(...p.map(x => { const c = cria("div"); c.className = x.codigo[0] === "F" ? "perigo" : "aviso"; cria("b", `${x.codigo}. ${x.titulo}${x.detalhe ? ": " + x.detalhe : ""}`, c); cria("br", undefined, c); c.append(x.fazer + (x.calado ? " (silenciado)" : "")); return c; }));
   $("#passado").hidden = !s.historico.length;
   $("#historico").replaceChildren(...s.historico.slice(0, 15).map(x => { const l = cria("tr"); cria("td", new Date(x.quando * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }), l); cria("td", x.codigo, l); cria("td", x.titulo + (x.detalhe ? ": " + x.detalhe : ""), l); return l; }));

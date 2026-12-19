@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Teste de ponta a ponta: serviço e comando 'upson' de verdade, com o Arduino virtual. Não mexe no serviço
 instalado (usa outra porta). Precisa da sessão gráfica e abre uma janela por alguns segundos."""
 import http.client
