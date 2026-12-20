@@ -6,7 +6,7 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-![Versão 1.2.0](https://img.shields.io/badge/vers%C3%A3o-1.2.0-0b6b45)
+![Versão 1.2.1](https://img.shields.io/badge/vers%C3%A3o-1.2.1-0b6b45)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
@@ -80,7 +80,7 @@ Quando a rede volta, o display mostra "rEdE on" e o speaker imita a conexão de 
 
 Os tons são os de verdade (350 + 440 Hz, DTMF, 2100 Hz, FSK do V.21). O próprio Arduino sintetiza dois tons ao mesmo tempo e o chiado, com a mesma corrente de uma nota comum. [Ouça a prévia](docs/sons/modem.mp3), gravada do Arduino virtual dos testes.
 
-Como o "rEdE on", o modem só toca se o display estiver livre: com uma tarefa ou um aviso na tela, a volta da rede passa em silêncio. Para tirar o som, apague a linha `rede_on` do `musicas.txt`. Para trocar, ponha outra música no lugar. O modem também toca com `upson tocar modem` e pode entrar na lista do turbo.
+Como o "rEdE on", o modem só toca se o display estiver livre: com uma tarefa ou outro aviso na tela, a volta da rede passa em silêncio. O "SEM rEdE" e o A7 da mesma queda não contam: saem da fila quando a rede volta. Para tirar o som, apague a linha `rede_on` do `musicas.txt`. Para trocar, ponha outra música no lugar. O modem também toca com `upson tocar modem` e pode entrar na lista do turbo.
 
 ### Letreiros com o nome do sistema
 
@@ -426,7 +426,7 @@ Os alertas (**A**) tocam de 2 a 9 bipes curtos. As falhas graves (**F**) tocam u
 | **A4** | 4 curtos | Um serviço do sistema falhou | `systemctl status NOME`, ou ponha o nome em `ignorar_servicos` |
 | **A5** | 5 curtos | A memória está quase no fim | Feche abas e programas |
 | **A6** | 6 curtos | O disco está quase cheio | Apague o que não usa |
-| **A7** | 7 curtos | A conexão com a rede caiu | Confira o cabo, o Wi-Fi ou o roteador |
+| **A7** | 7 curtos | A conexão com a rede caiu e não voltou em 30 segundos (antes disso, só o "SEM rEdE") | Confira o cabo, o Wi-Fi ou o roteador |
 | **A8** | 8 curtos | Um aparelho USB não funcionou | Troque de porta ou de cabo |
 | **A9** | 9 curtos | O Arduino travou ou a energia da USB oscilou, e ele se recuperou | Troque o cabo USB e confira os fios |
 
