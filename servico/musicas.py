@@ -100,7 +100,9 @@ def transpoe(notas, oitava):
 def gerar_h():
     musicas, eventos, volume = ler()
     todos = nomes(musicas)
-    s = ["// GERADO por servico/musicas.py - edite musicas.txt", "#pragma once", "#include <avr/pgmspace.h>",
+    # as notas vêm do musicas.txt de quem grava: a licença do projeto não cobre as melodias
+    s = ["// GERADO por servico/musicas.py (projeto GPL-3.0-or-later, (C) 2026 Rafael Ruscher <rruscher@gmail.com>)",
+         "// a partir do musicas.txt - edite ele. As melodias pertencem aos seus autores.", "#pragma once", "#include <avr/pgmspace.h>",
          "struct Nota { uint8_t tom; uint16_t ms; } __attribute__((packed));",
          "struct Musica { const Nota* notas; uint8_t total; };", ""]
     for i, n in enumerate(musicas):

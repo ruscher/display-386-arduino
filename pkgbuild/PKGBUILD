@@ -2,8 +2,10 @@
 #
 # Display UPSON 188: o display de sete segmentos dos gabinetes 386/486, ligado a
 # um Arduino Uno, mostrando o que o computador faz (downloads, temperatura,
-# música, jogos, erros) e tocando no speaker. Feito para o Big WindowMaker (X11
-# e Wayland), serve em qualquer Arch ou Manjaro.
+# música, jogos, erros) e tocando no speaker, até o barulho de um modem discado
+# quando a rede volta. Diagnóstico por bipes e botão turbo que muda o
+# desempenho. Feito para o Big WindowMaker (X11 e Wayland), serve em qualquer
+# Arch, Manjaro ou BigLinux.
 #
 # O programa do Arduino vem pronto (compilado aqui com o avr-gcc e o núcleo
 # Arduino AVR); gravar só precisa do avrdude: upson gravar. Para compilar a
@@ -11,7 +13,7 @@
 #   UPSON_SOURCE="git+file://$PWD/.." makepkg
 
 pkgname=upson188
-pkgver=1.2.1
+pkgver=1.2.2
 pkgrel=1
 _nucleo=1.8.8
 pkgdesc='Display UPSON 188 dos gabinetes 386/486 com Arduino Uno: mostra e toca o que o computador está fazendo'

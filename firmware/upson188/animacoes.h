@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 // GERADO por servico/animacoes.py - nao edite aqui
 #pragma once
 #include <avr/pgmspace.h>

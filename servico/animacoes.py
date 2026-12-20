@@ -337,7 +337,8 @@ def confere():
 
 
 def gerar_h():
-    s = ["// GERADO por servico/animacoes.py - nao edite aqui", "#pragma once", "#include <avr/pgmspace.h>",
+    s = ["// SPDX-License-Identifier: GPL-3.0-or-later", "// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>",
+         "// GERADO por servico/animacoes.py - nao edite aqui", "#pragma once", "#include <avr/pgmspace.h>",
          "struct Quadro { uint16_t mascara; uint16_t ms; };",
          "struct Animacao { const Quadro* quadros; uint8_t total; uint8_t transicao; };",
          "struct ItemOcioso { uint8_t anim; uint8_t vezes; };", ""]
@@ -363,7 +364,8 @@ def gerar_js():
                                   "bipes": diagnostico.bipes(n)} for n, c in diagnostico.CODIGOS.items()},
              "aviso_calor": texto_livre(AVISO_CALOR), "tudo_ok": texto_livre(TUDO_OK),
              "nomes": [nome_livre(t) for t in NOMES_PADRAO]}      # o serviço manda os de verdade
-    return "// GERADO por servico/animacoes.py - nao edite aqui\nconst UPSON = " + json.dumps(dados) + ";\n"
+    return ("// SPDX-License-Identifier: GPL-3.0-or-later\n// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>\n"
+            "// GERADO por servico/animacoes.py - nao edite aqui\nconst UPSON = ") + json.dumps(dados) + ";\n"
 
 
 if __name__ == "__main__":

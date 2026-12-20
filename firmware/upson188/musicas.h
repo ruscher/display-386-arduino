@@ -1,4 +1,5 @@
-// GERADO por servico/musicas.py - edite musicas.txt
+// GERADO por servico/musicas.py (projeto GPL-3.0-or-later, (C) 2026 Rafael Ruscher <rruscher@gmail.com>)
+// a partir do musicas.txt - edite ele. As melodias pertencem aos seus autores.
 #pragma once
 #include <avr/pgmspace.h>
 struct Nota { uint8_t tom; uint16_t ms; } __attribute__((packed));
