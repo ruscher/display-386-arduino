@@ -7,7 +7,7 @@ As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X par
 - README com a animação do "rEdE on" e o print novo da página **Turbo e música**, com o botão do modem.
 - Este histórico de versões.
 - A página **Turbo e música** fala do modem já na abertura.
-- Os arquivos gerados (`animacoes.h`, `musicas.h` e `animacoes.js`) trazem a licença e o autor, como os outros.
+- Os arquivos gerados (`animacoes.h`, `musicas.h` e `animacoes.js`) trazem a licença e o autor, como os outros. No `musicas.h`, com o aviso de que as melodias pertencem aos seus autores.
 - Firmware: continua o 4.5.
 
 ## 1.2.1 (20/12/2026)
@@ -17,7 +17,7 @@ As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X par
 
 ## 1.2.0 (20/12/2026)
 
-- **O modem discado:** quando a rede volta, o speaker toca a conexão de um modem dos anos 90. São cerca de 9 segundos: tom de linha, discagem, chamando, o apito de 2100 Hz, a negociação, os "bongs" e o chiado. O próprio Arduino sintetiza os sons. [Ouça](docs/sons/modem.mp3).
+- **O modem discado:** quando a rede volta, o speaker toca a conexão de um modem dos anos 90. São cerca de 9 segundos: tom de linha, discagem, chamando, o apito de 2100 Hz, a negociação, os "bongs" e o chiado. O próprio Arduino sintetiza os sons. [Ouça](https://github.com/ruscher/display-386-arduino/blob/main/docs/sons/modem.mp3).
 - **Correção:** com um firmware antigo na placa, o display podia ficar apagado depois de um reboot. Agora o serviço o põe no show sozinho até `upson gravar`.
 - Arduino virtual dos testes grava o som do speaker; novo `teste_musicas.py`.
 - `upson diagnostico` diz "nunca travou" em vez de um código.
