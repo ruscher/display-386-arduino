@@ -25,7 +25,7 @@
     Y            musica do PC: barras dancando sozinhas ate chegar o som de verdade:
     Y e d [p]    altura das barras da esquerda e da direita, 0..4, e o "1" (pancada) aceso ou nao
     B n          brilho 1..63
-    S n | S      toca a musica n | para          V n  volume 0..100 (o padrao vem de musicas.txt)
+    S n | S      toca a musica n | para (n = TOTAL_MUSICAS: o modem discado)     V n  volume 0..100 (padrao: musicas.txt)
     J l c        bipes de diagnostico: l longos (graves) e depois c curtos (agudos)
     = ms v HEX   letreiro livre: 2 a 48 algarismos, dois digitos hexa cada (bits a..g), ms por passo, v vezes (0 = sempre)
     # n HEX      guarda na EEPROM o nome n do sistema (0 = o nome, 1 = a base), 3 a NOME_MAX algarismos como no "=".
@@ -53,7 +53,7 @@
 #include "animacoes.h"
 #include "musicas.h"
 
-#define VERSAO "4.4"
+#define VERSAO "4.5"
 const uint8_t SEGMENTOS = 15, SEG_UM = 14;
 const uint8_t SEM_PINO = 255;
 const uint8_t PINO_MIN = 2, PINO_MAX = 19;        // D2..D13 e A0..A5 (D0/D1 sao da USB)
@@ -511,7 +511,36 @@ uint8_t tomAtual = 0;
 uint16_t topo = 255, durNota = 0;
 uint32_t inicioNota = 0;
 
+/* Sintese, para o modem: duas vozes de onda quadrada somadas a cada pulso (62,5 kHz). Cada voz e um tom (fase que
+   avanca incA/incB por pulso: 1 Hz = 65536 / 62500) ou chiado (um gerador pseudoaleatorio que sorteia um bit a cada
+   ruidoPasso pulsos: quanto menor o passo, mais agudo o chiado). Na soma, as duas em cima dao o pulso inteiro, uma so
+   da meio (na ponte, nada), e as duas embaixo dao zero (na ponte, o pulso inteiro ao contrario). Nunca passa da
+   corrente de uma nota comum. */
+volatile bool sintese = false;
+volatile uint16_t incA = 0, incB = 0, faseA = 0, dutyMeio = 0;
+volatile uint8_t ruidoPasso = 0;
+
 ISR(TIMER1_OVF_vect) {
+  if (sintese) {
+    static uint16_t faseB = 0, sorteio = 0xACE1;
+    static uint8_t ruidoConta = 1;
+    uint8_t a;
+    if (ruidoPasso) {
+      if (!--ruidoConta) {
+        ruidoConta = ruidoPasso;
+        sorteio = (sorteio >> 1) ^ (-(sorteio & 1) & 0xB400u);   // LFSR de 16 bits: so repete depois de 65535 bits
+      }
+      a = sorteio & 1;
+    } else {
+      faseA += incA;
+      a = faseA >> 15;
+    }
+    uint8_t s = a;
+    if (incB) { faseB += incB; s += faseB >> 15; } else s += a;
+    if (emPonte) { OCR1A = s == 2 ? dutyAtual : 0; OCR1B = s == 0 ? dutyAtual : 0; }
+    else OCR1A = s == 2 ? dutyAtual : s ? dutyMeio : 0;
+    return;
+  }
   if (--ciclosFaltam) return;
   ciclosFaltam = ciclosMeio;
   meioAlto = !meioAlto;
@@ -534,10 +563,13 @@ bool temPonte() {
    Soltar o D10 nessa hora empurraria essa corrente para dentro do chip, pela protecao do pino, a cada nota. */
 void silencio() {
   TIMSK1 = 0; TCCR1A = 0; TCCR1B = 0;
+  sintese = false;
   PORTB &= ~_BV(PB1); PORTB &= ~_BV(PB2);
   DDRB |= _BV(PB1); DDRB |= _BV(PB2);
   tomAtual = 0;
 }
+
+void ligaTimer1(uint8_t tom);
 
 void tocaTom(uint8_t tom) {
   silencio();
@@ -546,7 +578,14 @@ void tocaTom(uint8_t tom) {
   const uint8_t n = (meio + 128) / 256;      // numero inteiro de pulsos: afinacao exata, sem chiado
   topo = meio / n - 1;
   ciclosMeio = ciclosFaltam = n;
-  meioAlto = false; dutyAtual = (uint32_t)topo * (emPonte ? DUTY_PONTE : DUTY_MAX) * volume / 10000;
+  meioAlto = false;
+  ligaTimer1(tom);
+}
+
+// Comum as notas e a sintese: o topo ja esta escolhido
+void ligaTimer1(uint8_t tom) {
+  dutyAtual = (uint32_t)topo * (emPonte ? DUTY_PONTE : DUTY_MAX) * volume / 10000;
+  dutyMeio = dutyAtual / 2;
   /* PWM rapido, com o topo em ICR1. Primeiro o modo, com o relogio parado; so depois o ICR1. Fora deste modo, o ICR1 e o
      registrador de captura do pino D8, que aqui e uma barrinha: se ela apagasse entre o ICR1 e o modo, o chip trocava o topo
      por zero, e a interrupcao disparava sem parar ate um reset. Acontecia em 1 a cada 2 mil notas. */
@@ -558,7 +597,81 @@ void tocaTom(uint8_t tom) {
   tomAtual = tom;
 }
 
+// ---------------------------------------------------------------- o modem discado (efeito, tocado como a ultima musica)
+/* Imita a conexao de um modem de 56k dos anos 90 (como os US Robotics Sportster), encurtada para ~9 s: tom de linha,
+   discagem, chamando, o apito de 2100 Hz de quem atende, o "bidibidi" do V.8, os "bongs" da sondagem da linha e o chiado
+   do treino. Os tons sao os de verdade: 350+440 Hz de linha, DTMF, 440+480 Hz chamando, 2100 Hz e o FSK do V.21. */
+const uint8_t MODEM = TOTAL_MUSICAS;
+enum : uint8_t { T_PAUSA, T_TOM, T_RUIDO, T_FSK, T_ATENDE };
+struct Trecho { uint16_t ms, a, b; uint8_t tipo; } __attribute__((packed));
+#define DTMF(baixo, alto) {75, baixo, alto, T_TOM}, {55, 0, 0, T_PAUSA}
+const Trecho MODEM_SOM[] PROGMEM = {
+  {700, 350, 440, T_TOM},                         // tom de linha
+  DTMF(770, 1336), DTMF(770, 1336), DTMF(770, 1336), DTMF(697, 1336),   // 5 5 5 2
+  DTMF(697, 1477), DTMF(770, 1477), DTMF(852, 1336),                    // 3 6 8
+  {300, 0, 0, T_PAUSA},
+  {1000, 440, 480, T_TOM},                        // chamando
+  {350, 0, 0, T_PAUSA},
+  {1300, 2100, 0, T_ATENDE},                      // atendeu: 2100 Hz, com a fase virando a cada 450 ms
+  {80, 0, 0, T_PAUSA},
+  {650, 980, 1650, T_FSK},                        // V.8: os dois lados falando ao mesmo tempo, 300 bits/s
+  {150, 0, 0, T_PAUSA},
+  {220, 1200, 2400, T_TOM},                       // "bong" da sondagem da linha
+  {60, 0, 0, T_PAUSA},
+  {220, 1000, 1800, T_TOM},                       // e o outro
+  {300, 3, 0, T_RUIDO},                           // "pshh"
+  {350, 980, 1650, T_FSK},
+  {1200, 5, 0, T_RUIDO},                          // o treino: "kshhhh"...
+  {1000, 9, 0, T_RUIDO},                          // ...que muda de timbre, e conectou
+};
+#undef DTMF
+const uint8_t MODEM_TRECHOS = sizeof(MODEM_SOM) / sizeof(Trecho);
+uint8_t trechoTipo = T_PAUSA, trechoPasso = 0;
+uint16_t trechoA = 0, trechoB = 0;
+
+uint16_t passoDe(uint16_t hz) { return (uint32_t)hz * 65536UL / 62500UL; }
+
+// Muda o que a sintese toca; se ja estava tocando, emenda sem parar o timer (sem estalo entre os trechos)
+void sintetiza(uint16_t a, uint16_t b, uint8_t passo) {
+  if (!a && !passo) { silencio(); return; }
+  const uint16_t ia = passo ? 0 : passoDe(a), ib = passoDe(b);
+  if (sintese) {
+    noInterrupts(); incA = ia; incB = ib; ruidoPasso = passo; interrupts();
+    return;
+  }
+  silencio();
+  topo = 255;                                     // 62,5 kHz, os mesmos pulsos das notas
+  incA = ia; incB = ib; ruidoPasso = passo; faseA = 0;
+  sintese = true;
+  ligaTimer1(1);
+}
+
+void comecaTrecho() {
+  if (nota >= MODEM_TRECHOS) { silencio(); musica = SEM_MUSICA; return; }
+  Trecho x;
+  memcpy_P(&x, &MODEM_SOM[nota], sizeof(x));
+  inicioNota = millis(); durNota = x.ms;
+  trechoTipo = x.tipo; trechoA = x.a; trechoB = x.b; trechoPasso = 0;
+  if (x.tipo == T_PAUSA) silencio();
+  else if (x.tipo == T_RUIDO) sintetiza(0, x.b, x.a);
+  else sintetiza(x.a, x.b, 0);
+}
+
+// Durante o trecho: o FSK sorteia um bit a cada 3 ms em cada lado; o apito de quem atende vira a fase a cada 450 ms
+void modemTique(uint16_t t) {
+  static uint8_t sorte = 0x5A;
+  if (trechoTipo == T_FSK && t / 3 != trechoPasso) {
+    trechoPasso = t / 3;
+    sorte ^= sorte << 3; sorte ^= sorte >> 5; sorte ^= sorte << 1;
+    sintetiza(trechoA + (sorte & 1 ? 200 : 0), trechoB + (sorte & 2 ? 200 : 0), 0);
+  } else if (trechoTipo == T_ATENDE && t / 450 != trechoPasso) {
+    trechoPasso = t / 450;
+    noInterrupts(); faseA ^= 0x8000; interrupts();
+  }
+}
+
 void comecaNota() {
+  if (musica == MODEM) { comecaTrecho(); return; }
   if (musica == BIPES) {                                      // nota par = som, impar = pausa
     if (nota >= 2 * (longos + curtos)) { silencio(); musica = SEM_MUSICA; return; }
     const bool longo = nota / 2 < longos, pausa = nota & 1;
@@ -588,6 +701,7 @@ void avancaMusica() {
   if (musica == SEM_MUSICA) return;
   const uint16_t t = millis() - inicioNota;
   if (t >= durNota) { nota++; comecaNota(); return; }
+  if (musica == MODEM) { modemTique(t); return; }          // sem respiro: os trechos emendam
   if (!tomAtual) return;
   if (t > durNota - durNota / 8) silencio();                  // respiro entre as notas
 }
@@ -655,7 +769,9 @@ bool sobreposta(uint16_t& m, uint8_t& r) {
   }
   if (musica < BIPES && (modo == SHOW || modo == SOM || (modo == TEMPERATURA && !numPisca))) {     // no alerta, o fogo continua
     r = SUAVE;
-    const uint8_t a = tomAtual ? tomAtual % 5 : 0, b = tomAtual ? (tomAtual * 3 + nota) % 5 : 0;
+    // no modem o "tom" e sempre o mesmo: as barras andam com o tempo
+    const uint8_t v = musica == MODEM ? nota * 7 + (uint8_t)(millis() >> 7) : tomAtual;
+    const uint8_t a = tomAtual ? v % 5 : 0, b = tomAtual ? (v * 3 + nota) % 5 : 0;
     m = pgm_read_byte(&VU[a]) | (uint16_t)pgm_read_byte(&VU[b]) << 7;
     return true;
   }
@@ -953,7 +1069,7 @@ void executa() {
       break;
     case 'S':
       if (!*p) tocaMusica(SEM_MUSICA);
-      else if (!leInt(p, 0, TOTAL_MUSICAS - 1, a) || sobra(p)) return erro();
+      else if (!leInt(p, 0, MODEM, a) || sobra(p)) return erro();      // a ultima e o modem
       else tocaMusica(a);
       ok();
       break;

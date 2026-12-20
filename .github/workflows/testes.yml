@@ -55,6 +55,7 @@ jobs:
           python-version: "3.12"
       - run: pip install pyserial==3.5
       - run: python testes/teste_versao.py
+      - run: python testes/teste_musicas.py
       - run: python testes/teste_diagnostico.py
       - run: python testes/teste_desempenho.py
       - run: python testes/teste_reconexao.py

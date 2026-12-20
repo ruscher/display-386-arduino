@@ -175,7 +175,7 @@ class Cerebro:
         self.eventos, self.avisou_quente, self.quente_de_novo = {}, False, 0.0
         try:
             lidas, self.eventos, self.volume = musicas.ler()
-            self.musicas = list(lidas)
+            self.musicas = musicas.nomes(lidas)       # na ordem do Arduino: as músicas e, por último, o modem
         except (OSError, ValueError) as e:
             avisar(f"musicas.txt: {e}")
             self.musicas = []
@@ -288,7 +288,8 @@ class Cerebro:
             elif nome:
                 if nome == "comrede":
                     self.saude.limpar("rede")
-                self.mostrar_avulso(nome, so_ocioso=True)
+                if self.mostrar_avulso(nome, so_ocioso=True) and nome == "comrede":
+                    self._toca("rede_on")          # o modem discado conectando, junto com o "rEdE on"
         h = time.localtime()
         if h.tm_hour != self.hora:
             self.hora = h.tm_hour
@@ -343,14 +344,15 @@ class Cerebro:
 
     # ------------------------------------------------------------ pedidos externos
     def mostrar(self, itens, so_ocioso=False):
-        """Uma sequência de [(Tela, segundos)] por cima do que estiver aparecendo."""
+        """Uma sequência de [(Tela, segundos)] por cima do que estiver aparecendo. Devolve se entrou na fila."""
         with self.trava:
             if so_ocioso and (self.auto or self.manual or self.fila):
-                return
+                return False
             problemas = self._problemas_na_fila()
             self.fila = problemas + list(itens)
             if not problemas:
                 self.fila_ate = None
+            return True
 
     def _problemas_na_fila(self):
         return [x for x in self.fila if self._e_problema(x[0])]
@@ -386,7 +388,7 @@ class Cerebro:
 
     def mostrar_avulso(self, nome, segundos=None, so_ocioso=False, vezes=1):
         # um pouco menos que a duração: o começo da repetição seguinte não aparece
-        self.mostrar([(Tela(nome, anim=nome), segundos or animacoes.duracao(nome, vezes, self.nomes) - 0.15)], so_ocioso)
+        return self.mostrar([(Tela(nome, anim=nome), segundos or animacoes.duracao(nome, vezes, self.nomes) - 0.15)], so_ocioso)
 
     def comemorar(self, sempre=False):
         """Terminou um download ou uma barra de progresso: 100, "Concluído" e o Tema da Vitória."""

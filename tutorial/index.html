@@ -17,7 +17,7 @@
 <ol><li><a href="#material">Separar o material</a></li><li><a href="#placa">Conhecer as placas</a></li><li><a href="#teste">Testar o display antes de mexer</a></li><li><a href="#jumpers">Tirar os jumpers e a chave</a></li><li><a href="#som">Ligar o speaker e o botão turbo</a></li><li><a href="#achar">Achar o pino de cada barrinha</a></li><li><a href="#ligar">Ligar os 15 fios</a></li><li><a href="#calibrar">Calibrar</a></li><li><a href="#usar">Usar no Window Maker</a></li><li><a href="diagnostico.html">Entender os bipes e códigos de diagnóstico</a></li></ol></section>
 
 <section id="material"><h2>1. Separe o material</h2>
-<p>Antes de tudo, com o Arduino na USB, grave o programa novo: <code>upson gravar</code> (ou <code>./gravar-arduino.sh</code>, na pasta do projeto). As páginas e o serviço precisam da versão 4.4 ou mais nova do programa do Arduino.</p>
+<p>Antes de tudo, com o Arduino na USB, grave o programa novo: <code>upson gravar</code> (ou <code>./gravar-arduino.sh</code>, na pasta do projeto). As páginas e o serviço precisam da versão 4.5 ou mais nova do programa do Arduino.</p>
 <div class="rolagem"><table><thead><tr><th>Quantidade</th><th>Peça</th><th>Para quê</th></tr></thead><tbody>
 <tr><td>1</td><td>Arduino Uno R3 e cabo USB</td><td>Você já tem</td></tr>
 <tr><td>1</td><td>Placa do display UPSON, chave turbo e speaker</td><td>Você já tem</td></tr>
@@ -95,7 +95,7 @@
 <tr><td>Chega uma notificação</td><td>Um envelope</td></tr>
 <tr><td>Volume do som muda</td><td>O número do volume, ou “MUdo”</td></tr>
 <tr><td>Aparelho USB entra ou sai</td><td>“USb” chegando ou indo embora</td></tr>
-<tr><td>A rede cai ou volta</td><td>Código A7, sete bipes e “SEM rEdE”; ou “rEdE on”</td></tr>
+<tr><td>A rede cai ou volta</td><td>Código A7, sete bipes e “SEM rEdE”; ou “rEdE on”, com o barulho de um modem discado conectando</td></tr>
 <tr><td>Tela bloqueada</td><td>“bLoqUEAdo” e olhinhos espiando, com brilho baixo</td></tr>
 <tr><td>Hora cheia</td><td>O número da hora</td></tr>
 <tr><td>Compilação ou processador acima de 90%</td><td>Um 8 correndo sem parar</td></tr>
@@ -118,7 +118,7 @@ upson demo                # mostra todas as animações</pre>
 <h3>“Display no 5V: passe para o 3.3V”</h3><p>O Arduino mediu tensão demais para a montagem sem resistores e não acendeu nada. Mude o fio vermelho para o furo 3.3V, o quarto de cima para baixo. O display acende sozinho em seguida. Se você tem resistores, marque isso no começo desta página e refaça a calibração.</p>
 <h3>Uma barrinha não acende</h3><p>Troque o fio dela por um que funciona. Se a falha mudar de lugar, é o fio; se continuar, a barrinha pode estar queimada. A calibração aceita pular.</p>
 <h3>Aparecem desenhos sem sentido</h3><p>Falta calibrar, ou algum fio mudou de lugar. Refaça a <a href="calibrar.html">calibração</a>.</p>
-<h3>“Arduino desconectado” ou “programa de outra versão”</h3><p>Veja o motivo com <code>upson status</code>. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode <code>upson gravar</code>.</p>
+<h3>“Arduino desconectado” ou “programa de outra versão”</h3><p>Veja o motivo com <code>upson status</code>. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode <code>upson gravar</code>; até lá, o display faz o show sozinho, sem as informações do computador.</p>
 <h3>O display congela, pisca ou recomeça do nada</h3><p>O Arduino e o serviço agora se recuperam sozinhos e anotam o motivo. Rode <code>upson diagnostico</code> e veja <a href="diagnostico.html#travamentos">Se o Arduino travar</a>.</p>
 <h3>O display anima, mas não reage ao computador</h3><p>O serviço está parado e o Arduino assumiu sozinho. Rode <code>systemctl --user restart upson</code> e veja as mensagens com <code>journalctl --user -u upson -n 30</code>.</p>
 <h3>Quero o programa antigo do Arduino de volta</h3><p>O original, um tocador de melodias, foi salvo em <code>backup/</code>. Rode <code>upson gravar --restaurar</code>.</p></section>

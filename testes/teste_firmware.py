@@ -114,7 +114,11 @@ confere("música: sem novidades, volta a dançar sozinha", espera(lambda: alvo()
 cmd("S 0"); confere("despedida", cmd(f"F {an.NOMES.index('bye')}") == "OK" and campos("U")["musica"] == "-1" and campos("G")["modo"] == "1")
 confere("despedida: apaga no fim", espera(lambda: campos("G")["modo"] == "3" and alvo() == 0, an.duracao("bye") + 1), campos("G"))
 time.sleep(16.5); confere("despedida: continua apagado", campos("G")["modo"] == "3" and alvo() == 0, campos("G"))
+confere("despedida: o \"?\" não acorda", cmd("?").startswith("OK UPSON188") and campos("G")["modo"] == "3" and alvo() == 0, campos("G"))
 cmd("N 7"); confere("despedida: um pedido novo acorda", alvo() == an.num(7)[0])
+# o reboot deixa a placa no "Bye"; um serviço que recusa a versão gravada só sabe mandar "I" (existe desde o 4.2)
+cmd(f"F {an.NOMES.index('bye')}"); espera(lambda: campos("G")["modo"] == "3" and alvo() == 0, an.duracao("bye") + 1)
+confere("despedida: \"I\" volta ao show", cmd("I") == "OK" and campos("G")["modo"] == "0" and espera(lambda: alvo() != 0, 2), campos("G"))
 
 # ---- temperatura
 cmd("K 42")
@@ -175,6 +179,18 @@ i = nomes.index("moneyfornothing"); dur = sum(ms for _, ms in lista["moneyfornot
 cmd(f"S {i}"); time.sleep(dur - 0.5); confere("ainda tocando", campos("U")["musica"] != "-1"); time.sleep(0.9)
 confere("termina sozinha", campos("U")["musica"] == "-1")
 confere("silêncio = 0 V", cmd("E").split()[1:][7] == "100")
+
+# ---- o modem discado: o som do próprio Arduino, logo depois das músicas
+MODEM = len(nomes)
+confere("modem: o número logo depois das músicas", cmd(f"S {MODEM}") == "OK" and campos("U")["musica"] == str(MODEM), campos("U"))
+confere("...e depois dele, nada", cmd(f"S {MODEM + 1}").startswith("ERR"))
+inicio, trechos = time.time(), set()
+while (e := campos("U"))["musica"] == str(MODEM) and time.time() - inicio < 12:
+    trechos.add(int(e["nota"])); time.sleep(0.1)
+dur = time.time() - inicio
+confere("modem: cerca de 9 s, trecho por trecho, e para sozinho", 8 < dur < 10 and len(trechos) > 15 and campos("U")["musica"] == "-1", (dur, sorted(trechos)))
+confere("modem: depois, silêncio em 0 V", cmd("E").split()[1:][7:9] == ["100", "100"])
+cmd(f"S {MODEM}"); time.sleep(0.5); cmd("S"); confere("modem: S sozinho cala", campos("U")["musica"] == "-1" and cmd("E").split()[1:][7:9] == ["100", "100"])
 
 # ---- bipes de diagnóstico: um longo e três curtos
 cmd("N 5"); inicio = time.time(); confere("bipes", cmd("J 1 3") == "OK" and campos("U")["musica"] == "254" and alvo() == an.num(5)[0])
@@ -287,6 +303,29 @@ if v:     # ------------------------------------------------ circuito, só no Ar
         confere(f"speaker {ligacao}: corrente segura com o display aceso", m["speaker_ma"] < 30 and m["pico_ma"] < LIMITE, m)
         if ligacao: confere("o speaker recebe energia", m["speaker_ma"] > 20, m)
     v("speaker 2"); cmd("S")
+
+    # o modem, gravado do pino: corrente de nota comum, e os tons certos (o apito de quem atende é 2100 Hz)
+    import array
+    with tempfile.TemporaryDirectory() as pasta:
+        arq = f"{pasta}/modem.f32"
+        cmd("O 1"); cmd("N 188"); v("medir"); v(f"som {arq}"); cmd(f"S {MODEM}"); time.sleep(9.5); v("som"); m = v("medir")
+        confere("modem: corrente segura com o display aceso", m["speaker_ma"] < 30 and m["pico_ma"] < LIMITE, m)
+        x = array.array("f"); x.frombytes(Path(arq).read_bytes())
+    ini = next(i for i, a in enumerate(x) if a)
+    fim = len(x) - next(i for i, a in enumerate(reversed(x)) if a)
+    confere("modem: 8,8 s do primeiro ao último som", abs((fim - ini) / 62500 - 8.79) < 0.05, (fim - ini) / 62500)
+    def freq(de, ate):          # subidas por segundo, num pedaço de um tom só
+        a = x[ini + int(de * 62500):ini + int(ate * 62500)]
+        return sum(1 for u, w in zip(a, a[1:]) if u <= 0 < w) / (ate - de)
+    f = freq(3.40, 3.70); confere("modem: o apito de quem atende, 2100 Hz", abs(f - 2100) < 25, f)
+    def trocas(de, ate):        # quantos tamanhos diferentes de pulso: tom tem poucos, chiado tem muitos
+        a, n, tam = x[ini + int(de * 62500):ini + int(ate * 62500)], 0, set()
+        for u, w in zip(a, a[1:]):
+            n += 1
+            if (u > 0) != (w > 0): tam.add(n); n = 0
+        return len(tam)
+    confere("modem: o fim é chiado, e não tom", trocas(7.0, 7.5) >= 8 and trocas(3.4, 3.9) <= 4, (trocas(7.0, 7.5), trocas(3.4, 3.9)))
+    cmd("O 0"); cmd("N")
 
     # ligar: "Hello" e depois a barra de carregando, até o PC falar. Olha o display, porque perguntar já seria falar
     v("fios 1"); v("tensao 3.3"); v("resistor 0"); cmd("Z")

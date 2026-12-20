@@ -19,12 +19,21 @@ ETAPAS = ("início", "comando recebido", "botão turbo", "música", "sensores", 
 
 
 def firmware_serve(versao):
-    """Mesma versão principal e no mínimo a secundária que o serviço usa (ex.: 4.4 serve para 4.4 e 4.9, não para 4.3 nem 5.0)."""
+    """Mesma versão principal e no mínimo a secundária que o serviço usa (ex.: 4.5 serve para 4.5 e 4.9, não para 4.4 nem 5.0)."""
     try:
         principal, secundaria = (int(x) for x in versao.split(".")[:2])
     except ValueError:
         return False
     return principal == sobre.FIRMWARE[0] and secundaria >= sobre.FIRMWARE[1]
+
+
+def entende_show(versao):
+    """O firmware recusado ainda entende "I" (o show de ocioso, que também desfaz o "Bye")? Do 4.2 em diante, sim."""
+    try:
+        principal, secundaria = (int(x) for x in versao.split(".")[:2])
+    except ValueError:
+        return False
+    return principal == 4 and secundaria >= 2
 
 
 # Arduino original, clones CH340/CP2102/FTDI
@@ -63,6 +72,7 @@ class Display:
         self.partidas = None        # quantas vezes a placa já ligou, na última conta
         self.viu_inicio = False     # a placa anunciou que acabou de ligar enquanto a chamávamos
         self.serie = None           # número de série da placa que respondeu como UPSON
+        self.acordada = None        # (porta, versão) da placa recusada que já mandamos para o show
 
     def _fecha_porta(self):
         self.conectado = False
@@ -143,6 +153,7 @@ class Display:
                             return True
                         # os comandos e os números das animações mudaram: sairiam trocados
                         motivo, espera = f"o programa gravado é de outra versão ({versao}); rode: upson gravar", 60
+                        self._acorda_recusada(porta, versao)
                     else:
                         motivo = motivo or f"{porta} não respondeu; grave o programa com: upson gravar"
                 except ERROS_USB as e:
@@ -150,6 +161,19 @@ class Display:
                 self._fecha_porta()
             self._falhou(motivo, espera)
             return False
+
+    def _acorda_recusada(self, porta, versao):
+        """Uma placa que ficou ligada na USB durante o reboot ainda está no "Bye" do desligamento: escura até chegar um
+        comando, e o "?" não conta. Recusada, ela não receberia mais nada; com "I" faz o show sozinha até ser regravada."""
+        if self.acordada == (porta, versao) or not entende_show(versao):
+            return
+        self.serial.write(b"I\n")
+        for _ in range(4):      # antes do OK podem vir respostas atrasadas dos "?"
+            if (l := self._linha()) == "OK":
+                self.acordada = (porta, versao)
+                return
+            if not l:
+                return
 
     def _nao_reinicia_ao_fechar(self):
         """Sem isto, cada vez que o serviço reinicia o Arduino reinicia junto."""
