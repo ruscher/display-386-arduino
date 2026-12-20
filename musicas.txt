@@ -1,4 +1,4 @@
-# Músicas do speaker, em formato RTTTL (toques de celular). Depois de editar: ./gravar-arduino.sh
+# Músicas do speaker, em formato RTTTL (toques de celular). Depois de editar: upson gravar
 # Há milhares prontas em https://picaxe.com/rtttl-ringtones-for-tune-command/
 #
 # volume de 0 a 100 (100 = o máximo seguro para o pino do Arduino, sem transistor)
@@ -13,6 +13,9 @@ turbo_desligado = walkoflife moneyfornothing 66
 cpu_quente      = thriller
 # toca sempre que um download, instalação, cópia ou barra de progresso termina; apague a linha para não tocar
 concluido       = senna
+# toca quando a rede volta ("rEdE on"): "modem" é a conexão de um modem discado dos anos 90, feita pelo próprio
+# Arduino (não é RTTTL, e a oitava não muda). Também dá para usar "modem" no turbo ou no upson tocar
+rede_on         = modem
 # os bipes de diagnóstico não ficam aqui: são gerados pelo Arduino (desligue em config.toml, "bipes")
 
 starwars:d=4,o=5,b=180:8f,8f,8f,2a#.,2f.6,8d#6,8d6,8c6,2a#.6,f.6,8d#6,8d6,8c6,2a#.6,f.6,8d#6,8d6,8d#6,2c6,p,8f,8f,8f,2a#.,2f.6,8d#6,8d6,8c6,2a#.6,f.6,8d#6,8d6,8c6,2a#.6,f.6,8d#6,8d6,8d#6,2c6

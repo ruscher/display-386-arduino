@@ -9,7 +9,7 @@
 #
 # Sem o pacote, ./instalar.sh instala tudo dentro desta pasta (sem sudo).
 
-VERSION    = 1.1.0
+VERSION    = 1.2.0
 PREFIX    ?= /usr
 BINDIR     = $(PREFIX)/bin
 DATADIR    = $(PREFIX)/share
@@ -33,7 +33,7 @@ $(HEX): firmware/Makefile firmware/upson188/upson188.ino firmware/upson188/anima
 	$(MAKE) -C firmware CORE="$(abspath $(NUCLEO))"
 
 check:
-	cd testes && $(PYTHON) teste_versao.py && $(PYTHON) teste_diagnostico.py && $(PYTHON) teste_desempenho.py && \
+	cd testes && $(PYTHON) teste_versao.py && $(PYTHON) teste_musicas.py && $(PYTHON) teste_diagnostico.py && $(PYTHON) teste_desempenho.py && \
 		$(PYTHON) teste_reconexao.py && $(PYTHON) teste_firmware.py
 
 install: $(HEX)

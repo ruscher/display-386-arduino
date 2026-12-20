@@ -11,6 +11,7 @@ PERDER = []          # o que fazer com os próximos comandos: "perde", "reinicia
                      # "gravador": reiniciou e o comando caiu no optiboot, que espera mais 20 bytes
 recebidos, travada = [], threading.Event()
 partidas, engolir = [1], [0]      # quantas vezes "ligou"; bytes que o gravador de programas ainda espera
+VERSAO = [b"4.9"]                 # o que a placa diz que tem gravado
 LINK = f"/tmp/upson-teste-{os.getpid()}"
 def placa():
     m, e = pty.openpty(); tty.setraw(e)
@@ -28,7 +29,7 @@ def placa():
                 while b"\n" in buf:
                     l, buf = buf.split(b"\n", 1)
                     if not l or travada.is_set(): continue
-                    if l == b"?": os.write(m, b"OK UPSON188 4.9 calibrado=1\r\n"); continue
+                    if l == b"?": os.write(m, b"OK UPSON188 " + VERSAO[0] + b" calibrado=1\r\n"); continue
                     if l == b"!": os.write(m, b"OK ligado=9 causa=reset travadas=0 onde=0 comando=0 usb=5000 usbmin=5000 partidas=%d\r\n" % partidas[0]); continue
                     recebidos.append(l.decode())
                     defeito = PERDER.pop(0) if PERDER else ""
@@ -86,8 +87,23 @@ try:
     def arrancado(*_): raise termios.error(5, "Input/output error")
     d.serial.write = arrancado
     assert d.comando("N 5") is None and not d.conectado
-    # versões do firmware: a principal igual e a secundária no mínimo a dos letreiros do sistema (4.4)
-    assert [firmware_serve(v) for v in ("4.4", "4.9", "4.10", "4.3", "3.9", "5.0", "?", "4")] == [True] * 3 + [False] * 5
+    # firmware antigo, recusado: a placa pode estar no "Bye" do reboot, escura. Um "I" a põe no show sozinha, uma vez só,
+    # e só se a versão entender o "I" (4.2 em diante)
+    import sobre
+    def tenta(versao):
+        VERSAO[0] = versao.encode(); recebidos.clear(); d.proxima_tentativa = 0
+        return d.conectar(), list(recebidos)
+    velha = f"4.{sobre.FIRMWARE[1] - 1}"
+    assert tenta(velha) == (False, ["I"]) and f"outra versão ({velha})" in d.ultimo_erro, msgs
+    assert tenta(velha) == (False, []), "o show recomeçaria a cada minuto"
+    for v in ("4.1", "3.9", "5.0", "x"):
+        assert tenta(v) == (False, []), v
+    assert tenta("4.9") == (True, []) and d.comando("N 8") == "OK", msgs
+    # versões do firmware: a principal igual e a secundária no mínimo a que o serviço pede (sobre.FIRMWARE)
+    p, q = sobre.FIRMWARE
+    servem = (f"{p}.{q}", f"{p}.{q + 4}", f"{p}.{q + 10}")
+    nao = (f"{p}.{q - 1}", f"{p - 1}.9", f"{p + 1}.0", "?", str(p))
+    assert [firmware_serve(v) for v in servem + nao] == [True] * 3 + [False] * 5
     print("reconexão ok:", *msgs, sep="\n  ")
 finally:
     os.unlink(LINK)

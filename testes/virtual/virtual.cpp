@@ -10,6 +10,7 @@
      travar            o programa para de dar voltas, ate o vigia agir
      usb MV            tensao da USB                   desligar         tira e poe a energia
      erro PINO 0|1|2   fio certo / no terra comum da placa (unido aos outros errados) / solto
+     som ARQUIVO|som   grava (ou para de gravar) o sinal do speaker: um float por pulso de 62,5 kHz, de -1 a 1 (D9 - D10)
      medir             zera o pico e responde em JSON: {"pico_ma", "acima_ms" (mais longo acima de 40 mA), "eeprom" (bytes gravados), "barrinhas_ma", "speaker_ma", "t"}         */
 #include <Arduino.h>
 #include <EEPROM.h>
@@ -90,10 +91,21 @@ void acumula(uint64_t ciclos) {
   picoSom = max(picoSom, som); somaSom += som * ciclos; somaT += ciclos;
 }
 
+FILE* gravandoSom = nullptr; uint64_t proxSom = 0;
+float sinalSom() {
+  if (!(TCCR1A && ICR1) || !speaker) return 0;
+  const float a = TCCR1A & _BV(COM1A1) ? OCR1A : 0, b = TCCR1A & _BV(COM1B1) ? OCR1B : 0;
+  return (a - b) / (ICR1 + 1.0f);
+}
+
 void avancaTempo(uint64_t n) {
   const uint64_t fim = agora + n;
   while (agora < fim) {
     uint64_t passo = fim;
+    if (gravandoSom) {
+      while (proxSom <= agora) { const float x = sinalSom(); fwrite(&x, sizeof x, 1, gravandoSom); proxSom += 256; }
+      passo = min(passo, proxSom);
+    }
     const bool t2 = ints && TIMSK2, t1 = ints && TIMSK1;
     if (t2) passo = min(passo, max(prox2, agora));
     if (t1) { if (!prox1) { ini1 = agora; prox1 = agora + ICR1 + 1; } passo = min(passo, max(prox1, agora)); } else prox1 = 0;
@@ -155,7 +167,7 @@ void SerialFalsa::escreve(const std::string& s) { if (write(mestre, s.data(), s.
 #include "upson188.ino"
 
 void comando(const std::string& l) {
-  char c[32] = "", v[32] = ""; sscanf(l.c_str(), "%31s %31s", c, v); const std::string k = c;
+  char c[32] = "", v[256] = ""; sscanf(l.c_str(), "%31s %255s", c, v); const std::string k = c;
   if (k == "tensao") tensao = atof(v);
   else if (k == "resistor") resistor = atof(v);
   else if (k == "turbo") turboV = atoi(v);
@@ -166,6 +178,10 @@ void comando(const std::string& l) {
   else if (k == "prova") { provaMode = true; toca = v[0] == 'n' ? -1 : v[0] == 'e' ? -2 : atoi(v); }
   else if (k == "travar") { printf("ok\n"); fflush(stdout); for (;;) avancaTempo(1600); }
   else if (k == "usb") usbVirtual = atoi(v);
+  else if (k == "som") {
+    if (gravandoSom) fclose(gravandoSom);
+    gravandoSom = v[0] ? fopen(v, "wb") : nullptr; proxSom = agora;
+  }
   else if (k == "reiniciar") longjmp(inicio, 1);
   else if (k == "desligar") { memset((void*)&caixa, 0x5A, sizeof caixa); longjmp(inicio, 1); }
   else if (k == "medir") {
@@ -188,7 +204,7 @@ int main() {
   if (const int motivo = setjmp(inicio)) {     // so a EEPROM e a caixa-preta sobrevivem
     ints = true; WDTCSR = 0; usbMinMv = 65535; tam = 0; estourou = false; chegou.clear(); letras = 0; etapa = E_INICIO;
     PORTB = PORTC = PORTD = DDRB = DDRC = DDRD = TIMSK1 = TIMSK2 = TCCR1A = 0; usados = {0, 0, 0}; ativo = pedido = 0;
-    quer = saidas = em5V = prova = turboNaTela = temTemp = false; provaMode = false; toca = -1; pinoTeste = 0; musica = SEM_MUSICA; tomAtual = 0;
+    quer = saidas = em5V = prova = turboNaTela = temTemp = false; provaMode = false; toca = -1; pinoTeste = 0; musica = SEM_MUSICA; tomAtual = 0; sintese = false;
     modo = ANIMACAO; alvo = 0; ligou = agora; ultimoComando = somEm = 0; partida = true; adeus = false; faseTemp = 0; memset(nivel, 0, sizeof nivel);
     if (motivo == 1) { printf("ok\n"); fflush(stdout); }      // reiniciado por um comando, e nao pelo vigia
   }

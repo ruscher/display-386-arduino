@@ -6,7 +6,7 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-![Versão 1.1.0](https://img.shields.io/badge/vers%C3%A3o-1.1.0-0b6b45)
+![Versão 1.2.0](https://img.shields.io/badge/vers%C3%A3o-1.2.0-0b6b45)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
@@ -58,12 +58,31 @@ O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X1
 | Jogo aberto | "1UP" e uma partida de pingue-pongue |
 | Vídeo em tela cheia | A contagem 3, 2, 1 dos filmes antigos e a película rodando, com brilho baixo |
 | Microfone em uso | "no Ar". Enquanto isso, as músicas de aviso não tocam |
-| Notificação, volume, USB, rede, tela bloqueada | Um envelope, o número do volume ou "MUdo", "USb" chegando ou indo embora, "SEM rEdE", "bLoqUEAdo" |
+| A rede volta | "rEdE on" e, no speaker, o barulho de um **modem discado conectando** ([ouça](docs/sons/modem.mp3)) |
+| Notificação, volume, USB, rede caiu, tela bloqueada | Um envelope, o número do volume ou "MUdo", "USb" chegando ou indo embora, "SEM rEdE", "bLoqUEAdo" |
 | Hora cheia | O número da hora |
 | Compilação ou processador acima de 90% | Um 8 correndo sem parar |
 | **Botão turbo** | Desempenho máximo (133) ou normal (66), com música e barras dançando |
 | 2 minutos sem mouse nem teclado | O show: carinhas, letreiros com o nome do sistema, cobrinha, fogos, roleta e, de vez em quando, a temperatura |
 | 30 minutos sem mouse nem teclado | A carinha dorme, com brilho baixo, e diz "oi" quando você volta |
+
+### O modem discado
+
+Quando a rede volta, o display mostra "rEdE on" e o speaker imita a conexão de um modem de 56k dos anos 90, como os US Robotics Sportster, em cerca de 9 segundos:
+
+1. o tom de linha;
+2. a discagem;
+3. o telefone chamando;
+4. o apito de quem atende;
+5. o "bidibidi" dos dois modems se apresentando;
+6. os "bongs";
+7. o chiado do treino.
+
+Os tons são os de verdade (350 + 440 Hz, DTMF, 2100 Hz, FSK do V.21). O próprio Arduino sintetiza dois tons ao mesmo tempo e o chiado, com a mesma corrente de uma nota comum. [Ouça a prévia](docs/sons/modem.mp3), gravada do Arduino virtual dos testes.
+
+Como o "rEdE on", o modem só toca se o display estiver livre: com uma tarefa ou um aviso na tela, a volta da rede passa em silêncio. Para tirar o som, apague a linha `rede_on` do `musicas.txt`. Para trocar, ponha outra música no lugar. O modem também toca com `upson tocar modem` e pode entrar na lista do turbo.
+
+### Letreiros com o nome do sistema
 
 Os letreiros do show trazem o nome do **seu** sistema, tirado do `/etc/os-release`: o `NAME` e o "based on ..." do `PRETTY_NAME` (no Big WindowMaker, "Big WindowMaker" e "BigLinux"). O Arduino os guarda e os mostra mesmo antes de o serviço subir.
 
@@ -198,7 +217,7 @@ Este é o resumo do tutorial do navegador, que tem as fotos, os desenhos de cada
 
 ### 1. Grave o programa e separe o material
 
-Com o Arduino na USB, rode `upson gravar` (ou `./gravar-arduino.sh`, na pasta do projeto). As páginas e o serviço precisam do programa do Arduino na versão 4.4 ou mais nova. Separe as [peças](#peças).
+Com o Arduino na USB, rode `upson gravar` (ou `./gravar-arduino.sh`, na pasta do projeto). As páginas e o serviço precisam do programa do Arduino na versão 4.5 ou mais nova. Separe as [peças](#peças).
 
 ### 2. Conheça as placas
 
@@ -382,6 +401,7 @@ Depois de mudar: `systemctl --user restart upson`.
 | `turbo_desligado` | Turbo desligado (66) | Walk of Life e Money for Nothing |
 | `concluido` | Uma tarefa termina | Tema da Vitória |
 | `cpu_quente` | Processador a 80 °C | Thriller |
+| `rede_on` | A rede volta | `modem`: o modem discado, feito pelo próprio Arduino |
 
 Apague uma linha para ficar em silêncio. Depois de mudar: `upson gravar`.
 
@@ -437,11 +457,11 @@ O display é de **anodo comum**: cada barrinha acende quando o pino do Arduino v
 
 | Item | Valor |
 |---|---|
-| Versão | 4.4 (`#define VERSAO` em `firmware/upson188/upson188.ino`) |
-| Tamanho | cerca de 20 KB de 32 KB de flash (64%) e 584 bytes de 2 KB de RAM |
-| Conteúdo | 56 animações, 669 quadros e 7 músicas, gerados de `servico/animacoes.py` e `musicas.txt` |
+| Versão | 4.5 (`#define VERSAO` em `firmware/upson188/upson188.ino`) |
+| Tamanho | cerca de 21 KB de 32 KB de flash (67%) e 606 bytes de 2 KB de RAM |
+| Conteúdo | 56 animações, 669 quadros e 7 músicas, gerados de `servico/animacoes.py` e `musicas.txt`, e o modem discado |
 | Brilho | BAM (modulação por código binário) de 7 bits a ~490 Hz no Timer2, 63 níveis, com transições suaves |
-| Som | Timer1 em PWM rápido, D9 e D10 em ponte; afinação exata, volume de 0 a 100 |
+| Som | Timer1 em PWM rápido (62,5 kHz), D9 e D10 em ponte; afinação exata, volume de 0 a 100. Para o modem, um sintetizador de duas vozes, cada uma um tom ou um chiado (gerador pseudoaleatório de 16 bits) |
 | Vigia | Watchdog de 1 s. Se o programa travar, o chip anota onde estava em RAM que o reset não apaga (`.noinit`), reinicia e volta à imagem certa |
 | Sem o computador | Depois de 15 s sem notícias, assume sozinho com o show de animações |
 | Ponta de prova | Mede a tensão do pino antes de acender: não aciona pinos de energia |
@@ -461,7 +481,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 
 | Comando | Para quê |
 |---|---|
-| `?` | Identifica: `OK UPSON188 4.4` |
+| `?` | Identifica: `OK UPSON188 4.5` |
 | `A n [v]` | Animação n, v vezes (0 = para sempre) |
 | `I` | Show de ocioso |
 | `P n [a]` | Progresso 0..100, intercalado com a animação a |
@@ -471,7 +491,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 | `F n` | Despedida: animação n uma vez e fica apagado até o próximo pedido |
 | `Y` / `Y e d [p]` | Barras da música: sozinhas / altura esquerda e direita 0..4 e a batida |
 | `B n` | Brilho 1..63 |
-| `S n` / `S` / `V n` | Toca a música n / para / volume 0..100 |
+| `S n` / `S` / `V n` | Toca a música n (a última, depois das do `musicas.txt`, é o modem) / para / volume 0..100 |
 | `J l c` | Bipes de diagnóstico: l longos e depois c curtos |
 | `= ms v HEX` | Letreiro livre: 2 a 48 algarismos, ms por passo, v vezes |
 | `# n HEX` / `# n` | Guarda / apaga o nome n do sistema (0 = nome, 1 = base) |
@@ -495,7 +515,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 | Linguagem | Python 3.12+, sem dependências pesadas: `pyserial` e `python-xlib`; `python-gobject` para a acessibilidade (AT-SPI) |
 | Execução | Serviço do usuário do systemd (`upson.service`), reiniciado se travar por 2 minutos |
 | Painel | http://127.0.0.1:8188, só na própria máquina. `GET /api/estado` e `POST /api/acao` (com o cabeçalho `X-Upson`) |
-| Arduino | Achado sozinho pelo USB (Arduino original, CH340, CP2102, FTDI). Reconecta se o cabo sair, repete as mensagens perdidas e só aceita o firmware 4.4 ou um 4.x mais novo |
+| Arduino | Achado sozinho pelo USB (Arduino original, CH340, CP2102, FTDI). Reconecta se o cabo sair, repete as mensagens perdidas e só aceita o firmware 4.5 ou um 4.x mais novo |
 | Permissão | O pacote instala `70-upson188.rules` (udev, `uaccess`); na pasta, o `instalar.sh` diz o que fazer |
 | O que observa | Janelas (X11 e wlmaker), barras de progresso (AT-SPI), processos, downloads, som (PipeWire/PulseAudio), notificações, USB, rede, energia (logind), temperatura e sensores (`/sys`), mensagens do kernel e serviços que falham |
 
@@ -528,7 +548,7 @@ Falta calibrar, ou algum fio mudou de lugar. Refaça a calibração.
 <details>
 <summary><b>"Arduino desconectado" ou "programa de outra versão"</b></summary>
 
-Veja o motivo com `upson status`. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode `upson gravar`. Com mais de uma placa na USB, diga qual em `porta` no `config.toml`. Se aparecer "Sem permissão", veja o que o `instalar.sh` mostrou, ou reconecte o cabo depois de instalar o pacote.
+Veja o motivo com `upson status`. Feche outros programas que usem a porta, como a Arduino IDE. Se for a versão, rode `upson gravar`; até lá, o display faz o show sozinho, sem as informações do computador. Com mais de uma placa na USB, diga qual em `porta` no `config.toml`. Se aparecer "Sem permissão", veja o que o `instalar.sh` mostrou, ou reconecte o cabo depois de instalar o pacote.
 </details>
 
 <details>
@@ -579,7 +599,7 @@ O original, um tocador de melodias, foi salvo em `backup/`. Rode `upson gravar -
 | `pkgbuild/` | O pacote do Arch (`makepkg -si`) |
 | `Makefile`, `firmware/Makefile` | O que o pacote compila e instala; o firmware compila só com o `avr-gcc`, sem o arduino-cli |
 | `testes/` | Os testes (abaixo) |
-| `images/`, `docs/imagens/` | Fotos usadas no tutorial; prints e animação deste README |
+| `images/`, `docs/imagens/`, `docs/sons/` | Fotos usadas no tutorial; prints, animação e a prévia do modem deste README |
 | `backup/` | Programa original do Arduino |
 
 ### Testes
@@ -588,12 +608,13 @@ Rode com `ferramentas/venv/bin/python testes/NOME` (ou `make check`, com o núcl
 
 | Teste | O que confere |
 |---|---|
-| `teste_firmware.py` | O programa do Arduino em um Arduino virtual (compilado com o g++), com as correntes em cada pino. Com `--placa`, roda no Arduino de verdade: leia antes o começo do arquivo |
+| `teste_firmware.py` | O programa do Arduino em um Arduino virtual (compilado com o g++), com as correntes em cada pino e o som do speaker gravado (o modem é conferido pela frequência). Com `--placa`, roda no Arduino de verdade: leia antes o começo do arquivo |
 | `teste_servico.py` | Serviço, calibração, comando `upson` e janelas, de ponta a ponta. Precisa da sessão gráfica |
 | `teste_detectores.py` | Barras de progresso, janelas, erros, cópias, downloads, jogos, som, avisos, USB e rede. Precisa da sessão gráfica |
 | `teste_desempenho.py` | O botão turbo e os perfis de energia, sem mudar o do computador |
 | `teste_diagnostico.py` | Cada código, com discos, sensores e mensagens do kernel de mentira |
 | `teste_reconexao.py` | Cabo USB arrancado, mensagem perdida ou atrasada, placa que reinicia ou trava |
+| `teste_musicas.py` | O `musicas.txt`: RTTTL, os avisos, o modem e o `musicas.h` do firmware |
 | `teste_versao.py` | A versão igual no `sobre.py`, no `Makefile` e no `PKGBUILD` |
 
 A cada envio ao GitHub, a [CI](.github/workflows/testes.yml):

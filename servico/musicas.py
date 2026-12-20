@@ -10,7 +10,9 @@ from pathlib import Path
 import caminhos
 
 RAIZ = caminhos.RAIZ
-EVENTOS = ("cpu_quente", "concluido")     # avisos do computador: uma música cada um, ou nenhuma
+EVENTOS = ("cpu_quente", "concluido", "rede_on")     # avisos do computador: uma música cada um, ou nenhuma
+EFEITOS = ("modem",)       # sons feitos pelo próprio Arduino, que vêm depois das músicas (o modem é a de número TOTAL_MUSICAS)
+MAX_MUSICAS = 250          # os números 253 a 255 o Arduino usa para o modem, os bipes e o silêncio
 TOM = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11, "h": 11}
 NOTA = re.compile(r"^(\d+)?([a-hp])(#)?(\.)?(\d)?(\.)?$")
 
@@ -59,17 +61,27 @@ def ler(caminho=None):
             eventos[q[1]] = q[2]
         else:
             nome, notas = rtttl(linha)
+            if nome in EFEITOS:
+                raise ValueError(f"musicas.txt: '{nome}' é um som do próprio Arduino; dê outro nome à sua música")
             musicas[nome] = notas
+    if len(musicas) > MAX_MUSICAS:
+        raise ValueError(f"musicas.txt: no máximo {MAX_MUSICAS} músicas")
+    validos = (*musicas, *EFEITOS)
     for k in ("turbo_ligado", "turbo_desligado"):
         nomes, numero = eventos.get(k, ([], 0))
-        if not nomes or any(n not in musicas for n in nomes) or numero > 199:
+        if not nomes or any(n not in validos for n in nomes) or numero > 199:
             raise ValueError(f"musicas.txt: '{k}' precisa de músicas existentes e um número até 199")
     for k in EVENTOS:
-        if eventos[k] not in (None, *musicas):
+        if eventos[k] not in (None, *validos):
             raise ValueError(f"musicas.txt: '{k}' usa uma música que não existe: {eventos[k]}")
     if ajustes["volume"] == "auto" or not 0 <= ajustes["volume"] <= 100:
         raise ValueError("musicas.txt: 'volume' deve ir de 0 a 100")
     return {n: transpoe(v, ajustes["oitava"]) for n, v in musicas.items()}, eventos, ajustes["volume"]
+
+
+def nomes(musicas):
+    """Os nomes na ordem dos números do Arduino: as músicas e, depois, os efeitos."""
+    return [*musicas, *EFEITOS]
 
 
 def transpoe(notas, oitava):
@@ -87,17 +99,18 @@ def transpoe(notas, oitava):
 
 def gerar_h():
     musicas, eventos, volume = ler()
-    nomes = list(musicas)
+    todos = nomes(musicas)
     s = ["// GERADO por servico/musicas.py - edite musicas.txt", "#pragma once", "#include <avr/pgmspace.h>",
          "struct Nota { uint8_t tom; uint16_t ms; } __attribute__((packed));",
          "struct Musica { const Nota* notas; uint8_t total; };", ""]
-    for i, n in enumerate(nomes):
+    for i, n in enumerate(musicas):
         s += [f"const Nota N{i}[] PROGMEM = {{ // {n}", "  " + ", ".join(f"{{{t},{ms}}}" for t, ms in musicas[n]), "};"]
-    s += ["const Musica MUSICAS[] PROGMEM = {"] + [f"  {{N{i}, {len(musicas[n])}}}, // {i} {n}" for i, n in enumerate(nomes)] + ["};",
-          f"#define TOTAL_MUSICAS {len(nomes)}", f"#define VOLUME_INICIAL {volume}"]
+    s += ["const Musica MUSICAS[] PROGMEM = {"] + [f"  {{N{i}, {len(musicas[n])}}}, // {i} {n}" for i, n in enumerate(musicas)] + ["};",
+          f"#define TOTAL_MUSICAS {len(musicas)}   // depois delas, os efeitos: {', '.join(f'{len(musicas) + i} {e}' for i, e in enumerate(EFEITOS))}",
+          f"#define VOLUME_INICIAL {volume}"]
     for k in ("turbo_ligado", "turbo_desligado"):
         lista, num = eventos[k]
-        s += [f"const uint8_t {k.upper()}_MUSICAS[] PROGMEM = {{{', '.join(str(nomes.index(n)) for n in lista)}}};", f"#define {k.upper()}_NUMERO {num}"]
+        s += [f"const uint8_t {k.upper()}_MUSICAS[] PROGMEM = {{{', '.join(str(todos.index(n)) for n in lista)}}};", f"#define {k.upper()}_NUMERO {num}"]
     return "\n".join(s) + "\n"
 
 
@@ -108,4 +121,4 @@ if __name__ == "__main__":
         saida.write_text(gerar_h())
     except (OSError, ValueError) as e:
         sys.exit(str(e))
-    print("músicas:", ", ".join(ler()[0]))
+    print("músicas:", ", ".join(nomes(ler()[0])))

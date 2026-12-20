@@ -39,7 +39,8 @@ def http_(metodo, caminho, corpo=None, **cab):
 
 
 def estado():
-    return json.loads(http_("GET", "/api/estado")[1])
+    # "texto" e "numero" só vêm quando há algo na tela: sem eles, a falha é contada em vez de derrubar o teste
+    return {"texto": None, "numero": None, **json.loads(http_("GET", "/api/estado")[1])}
 
 
 def api(**p):
@@ -344,6 +345,26 @@ try:
                                ("vazio", "# nada\n", ("Linux", "")), ("quebrado", 'NAME="sem fim\n', ("Linux", ""))):
         (T / nome_).write_text(texto_); confere(f"os-release {nome_}", upsond.nomes_do_sistema((T / nome_,)) == esp, upsond.nomes_do_sistema((T / nome_,)))
     confere("sem os-release: Linux", upsond.nomes_do_sistema((T / "nao-existe",)) == ("Linux", ""))
+    # a rede voltou: "rEdE on" e o modem conectando, se o display estiver livre; ocupado, nem um nem outro
+    class RedeFalsa:
+        def __init__(self, r): self.r = r
+        def ler(self): r, self.r = self.r, None; return r
+    modem = f"S {c.musicas.index('modem')}"
+    confere("o modem é a última da lista, depois das músicas", c.musicas[-1] == "modem" and c.eventos.get("rede_on") == "modem", (c.musicas, c.eventos))
+    c.avisos, c.usb, c.hora = None, None, time.localtime().tm_hour
+    for ocupado in (False, True):
+        c.auto, c.manual, c.fila = ("baixando", None) if ocupado else None, None, []
+        Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
+        mostrou = any(tela.estado == "comrede" for tela, _ in c.fila)
+        confere(f"rede voltou{', display ocupado' if ocupado else ''}: {'nada' if ocupado else 'rEdE on com o modem'}",
+                (mostrou, modem in Falso.pedidos) == (not ocupado, not ocupado), (c.fila, Falso.pedidos))
+    c.auto, c.fila = None, []
+    Falso.pedidos.clear(); c.rede = RedeFalsa("semrede"); c._acontecimentos()
+    confere("rede caiu: o modem não toca", modem not in Falso.pedidos, Falso.pedidos)
+    c.eventos["rede_on"], c.fila = None, []
+    Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
+    confere("sem rede_on no musicas.txt: rEdE on em silêncio", any(tela.estado == "comrede" for tela, _ in c.fila) and not Falso.pedidos, Falso.pedidos)
+    c.eventos["rede_on"], c.fila, c.rede = "modem", [], None
     import caminhos
     confere("sem cópia do usuário, vale o config.toml do projeto", caminhos.do_usuario("config.toml") == caminhos.RAIZ / "config.toml")
     caminhos.CONFIG.mkdir(parents=True, exist_ok=True); (caminhos.CONFIG / "config.toml").write_text("brilho = 7\n")
