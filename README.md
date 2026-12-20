@@ -6,22 +6,25 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-![Versão 1.2.1](https://img.shields.io/badge/vers%C3%A3o-1.2.1-0b6b45)
+[![Versão 1.2.2](https://img.shields.io/badge/vers%C3%A3o-1.2.2-0b6b45)](CHANGELOG.md)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
 
-<img src="docs/imagens/display.gif" alt="Animação do display de sete segmentos: HELLo passando, a barra de carregamento, ConCLUIdo, o nome do sistema, uma carinha rindo e fogos" width="430">
+<img src="docs/imagens/display.gif" alt="Animação do display de sete segmentos: HELLo passando, a barra de carregamento, ConCLUIdo, rEdE on, o nome do sistema, uma carinha rindo, fogos e bYE" width="430">
 &nbsp;&nbsp;
 <img src="images/display-frente.jpg" alt="A placa do display UPSON 188, tirada de um gabinete antigo" width="250">
 
 </div>
 
-Lembra do display de dois dígitos e meio que mostrava **66** ou **133** quando se apertava o botão turbo do gabinete? Este projeto tira os jumpers dele, liga cada barrinha a um pino de um **Arduino Uno** e faz o display reagir ao computador. Ele mostra "HELLo" ao ligar e "bYE" ao desligar, a barra e o percentual das tarefas, "ConCLUIdo" com o Tema da Vitória no speaker, barras dançando com a música, a temperatura do processador, jogos, filmes e avisos. Quando ninguém mexe no computador, faz um show de carinhas.
+Lembra do display de dois dígitos e meio que mostrava **66** ou **133** quando se apertava o botão turbo do gabinete? Este projeto tira os jumpers dele, liga cada barrinha a um pino de um **Arduino Uno** e faz o display reagir ao computador. Ele mostra "HELLo" ao ligar e "bYE" ao desligar, a barra e o percentual das tarefas, "ConCLUIdo" com o Tema da Vitória no speaker, barras dançando com a música, a temperatura do processador, jogos, filmes e avisos. Quando ninguém mexe no computador, faz um show de carinhas. Quando a rede volta, o speaker imita um **modem discado** conectando, como nos anos 90.
 
 Também faz o **diagnóstico do computador** no estilo dos bipes das placas-mãe antigas. Cada problema (disco, memória, temperatura, serviço, rede, USB...) tem um código, que toca o mesmo número de bipes e passa o nome do problema no display. O **botão turbo** volta a funcionar: toca música e põe o computador no desempenho máximo ou normal.
 
 Tudo vem com um **tutorial passo a passo** no navegador, com fotos da placa e os fios desenhados por cima, uma ponta de prova para achar os pinos, calibração com cliques e um simulador.
+
+> [!NOTE]
+> **Novidades da versão 1.2:** o barulho do modem discado quando a rede volta ([ouça](docs/sons/modem.mp3)), o display que não fica mais apagado depois de um reboot com o programa antigo gravado, e o alerta A7 só quando a rede cai de verdade. Veja o [histórico de versões](CHANGELOG.md).
 
 ## Sumário
 
@@ -39,6 +42,7 @@ Tudo vem com um **tutorial passo a passo** no navegador, com fotos da placa e os
 - [Desenvolvimento](#desenvolvimento)
 - [Créditos](#créditos)
 - [Licença](#licença)
+- [Histórico de versões](CHANGELOG.md)
 
 ## O que ele faz
 
@@ -102,7 +106,7 @@ O tutorial abre em http://localhost:8188 (ou com `upson painel`). Ele se adapta 
 <td><img src="docs/imagens/tutorial-calibracao.webp" alt="Página de calibração com a conferência dos fios e o display clicável"><br><sub><b>Calibração.</b> Confere os fios ao vivo e descobre qual fio acende qual barrinha.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/imagens/tutorial-turbo.webp" alt="Painel ao vivo do botão turbo, speaker, música e desempenho"><br><sub><b>Turbo e música.</b> Painel ao vivo e as músicas do speaker.</sub></td>
+<td><img src="docs/imagens/tutorial-turbo.webp" alt="Painel ao vivo do botão turbo, speaker, música e desempenho"><br><sub><b>Turbo e música.</b> Painel ao vivo e as músicas do speaker, com o modem.</sub></td>
 <td><img src="docs/imagens/tutorial-turbo-fios.webp" alt="Desenho da ligação da chave turbo ao A5 e ao GND"><br><sub><b>Botão turbo.</b> Dois fios, direto no Arduino.</sub></td>
 </tr>
 <tr>
@@ -601,6 +605,7 @@ O original, um tocador de melodias, foi salvo em `backup/`. Rode `upson gravar -
 | `testes/` | Os testes (abaixo) |
 | `images/`, `docs/imagens/`, `docs/sons/` | Fotos usadas no tutorial; prints, animação e a prévia do modem deste README |
 | `backup/` | Programa original do Arduino |
+| `CHANGELOG.md` | O histórico de versões |
 
 ### Testes
 
@@ -627,7 +632,8 @@ A cada envio ao GitHub, a [CI](.github/workflows/testes.yml):
 ### Nova versão
 
 1. Mude a versão em `servico/sobre.py`, no `Makefile` (`VERSION`) e no `pkgbuild/PKGBUILD` (`pkgver`, com `pkgrel=1`). O `teste_versao.py` confere.
-2. Junte na `main` e crie a etiqueta `vX.Y.Z`: o PKGBUILD baixa o código dela.
+2. Conte o que mudou no `CHANGELOG.md`.
+3. Junte na `main` e crie a etiqueta `vX.Y.Z`: o PKGBUILD baixa o código dela.
 
 Mensagens do serviço: `journalctl --user -u upson -f`.
 
@@ -637,6 +643,7 @@ Feito por **Rafael Ruscher** ([rruscher@gmail.com](mailto:rruscher@gmail.com)), 
 
 - O núcleo Arduino AVR ([ArduinoCore-avr](https://github.com/arduino/ArduinoCore-avr), LGPL-2.1) é usado para compilar o firmware.
 - As melodias do `musicas.txt` são transcrições em RTTTL de músicas conhecidas e pertencem aos seus autores.
+- O barulho do modem é sintetizado pelo próprio Arduino, imitando os tons das normas de telefonia e de modems (DTMF, V.21, V.8); nenhuma gravação foi usada.
 - Fotos das placas: do autor.
 
 ## Licença

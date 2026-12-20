@@ -9,7 +9,7 @@
 #
 # Sem o pacote, ./instalar.sh instala tudo dentro desta pasta (sem sudo).
 
-VERSION    = 1.2.1
+VERSION    = 1.2.2
 PREFIX    ?= /usr
 BINDIR     = $(PREFIX)/bin
 DATADIR    = $(PREFIX)/share
@@ -56,6 +56,7 @@ install: $(HEX)
 	rm -f upson.service
 	$(INSTALL_DATA) servico/70-upson188.rules $(DESTDIR)$(UDEVDIR)/rules.d/70-upson188.rules
 	$(INSTALL_DATA) README.md $(DESTDIR)$(DOCDIR)/README.md
+	$(INSTALL_DATA) CHANGELOG.md $(DESTDIR)$(DOCDIR)/CHANGELOG.md
 	# no pacote, o interpretador pelo caminho (o "env" é para a pasta do projeto, em qualquer distribuição)
 	sed -i -e '1s|^#!/usr/bin/env python3$$|#!$(PYTHON)|' -e '1s|^#!/usr/bin/env bash$$|#!/usr/bin/bash|' \
 		$(DESTDIR)$(PKGDATADIR)/bin/upson $(DESTDIR)$(PKGDATADIR)/gravar-arduino.sh $(DESTDIR)$(PKGDATADIR)/servico/*.py

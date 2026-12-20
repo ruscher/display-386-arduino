@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 // GERADO por servico/musicas.py - edite musicas.txt
 #pragma once
 #include <avr/pgmspace.h>
