@@ -39,7 +39,7 @@ CODIGOS = {
     "servico": Codigo("A4", "servico falhou", "Um serviço do sistema não conseguiu funcionar", "Veja os detalhes com: systemctl status NOME. Se não usa esse serviço, ponha o nome em ignorar_servicos, no config.toml."),
     "memoria": Codigo("A5", "memoria cheia", "A memória está quase no fim", "Feche abas e programas antes que o computador fique lento."),
     "disco_quase": Codigo("A6", "disco quase cheio", "O disco está quase cheio", "Apague o que não usa antes que lote."),
-    "rede": Codigo("A7", "sem rede", "A conexão com a rede caiu", "Confira o cabo, o Wi-Fi ou o roteador."),
+    "rede": Codigo("A7", "sem rede", "A conexão com a rede caiu e não voltou", "Confira o cabo, o Wi-Fi ou o roteador."),
     "usb": Codigo("A8", "usb com defeito", "Um aparelho USB não funcionou", "Troque de porta ou de cabo. Pode ser curto ou falta de energia."),
     "arduino": Codigo("A9", "arduino falhou", "O Arduino travou ou a energia da USB dele oscilou, e ele se recuperou",
                       "Se repetir, troque o cabo USB, use uma porta da parte de trás e confira os fios."),

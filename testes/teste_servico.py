@@ -365,6 +365,25 @@ try:
     Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
     confere("sem rede_on no musicas.txt: rEdE on em silêncio", any(tela.estado == "comrede" for tela, _ in c.fila) and not Falso.pedidos, Falso.pedidos)
     c.eventos["rede_on"], c.fila, c.rede = "modem", [], None
+    # queda curta (o celular reconectando, ou alguém testando): "SEM rEdE" sem A7, e a volta não é barrada pelo que ficou na fila
+    liga_diag, c.cfg["diagnostico"]["ligado"] = c.cfg["diagnostico"]["ligado"], True
+    def da_rede(): return [n for n in c.saude.lista() if n["nome"] == "rede"]
+    c.saude.limpar("rede"); c.rede = RedeFalsa("semrede"); c._acontecimentos()
+    confere("rede caiu: SEM rEdE, ainda sem A7", any(tela.anim == "semrede" for tela, _ in c.fila) and not da_rede(), (c.fila, c.saude.lista()))
+    Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
+    confere("voltou logo: rEdE on com o modem, no lugar do SEM rEdE",
+            [tela.anim for tela, _ in c.fila] == ["comrede"] and modem in Falso.pedidos and c.sem_rede_desde is None, (c.fila, Falso.pedidos))
+    c.fila = []; c.rede = RedeFalsa("semrede"); c._acontecimentos(); c.sem_rede_desde -= upsond.REDE_CAIU; c._acontecimentos()
+    confere(f"{upsond.REDE_CAIU} s sem rede: aí é o A7", bool(da_rede()), c.saude.lista())
+    c.fila = []; c.anunciar("disco_quase"); c.anunciar("rede"); outro = list(c.fila[:4])
+    confere("A7 na fila, depois de outro problema", any(tela.codigo == "A7" for tela, _ in c.fila) and len(c.fila) > 8, c.fila)
+    Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
+    confere("rede voltou: o A7 sai da fila, o outro problema fica", c.fila == outro and not da_rede() and modem not in Falso.pedidos, c.fila)
+    c.fila = []; c.anunciar("rede"); c.fila_ate = time.monotonic() + 9
+    Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
+    confere("rede voltou no meio dos bipes do A7: rEdE on com o modem",
+            [tela.anim for tela, _ in c.fila] == ["comrede"] and c.fila_ate is None and modem in Falso.pedidos, (c.fila, Falso.pedidos))
+    c.cfg["diagnostico"]["ligado"], c.fila, c.rede = liga_diag, [], None
     import caminhos
     confere("sem cópia do usuário, vale o config.toml do projeto", caminhos.do_usuario("config.toml") == caminhos.RAIZ / "config.toml")
     caminhos.CONFIG.mkdir(parents=True, exist_ok=True); (caminhos.CONFIG / "config.toml").write_text("brilho = 7\n")

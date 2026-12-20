@@ -45,6 +45,7 @@ PADRAO = {
 
 PINOS_SEG = [*range(2, 9), *range(11, 19)]      # D9 e D10 são do speaker e A5 (19) do botão turbo
 THRILLER_DE_NOVO = 600      # segundos: se o processador ficar esquentando e esfriando, a música não repete antes disso
+REDE_CAIU = 30             # segundos sem rede até virar o problema A7; antes disso é só o "SEM rEdE" (o celular reconectando)
 COMEMORAR_DE_NOVO = 20      # segundos: a música tem 19, e uma instalação com várias barras não deve recomeçá-la
 TAREFAS = {"instalando", "baixando", "copiando", "carregando", "aguardando", "progresso"}      # todas usam a barra que vai e volta
 CARREGANDO = "pingue"
@@ -59,6 +60,7 @@ LETRA_MS = 290
 DETECTOR_PARADO = 60        # segundos: detectores presos por mais que isso, e o systemd reinicia o serviço
 # texto: passa pelo display; codigo: duas letras paradas; bipes: (longos, curtos), tocados quando a tela aparece
 Tela = namedtuple("Tela", "estado progresso numero anim texto codigo bipes", defaults=(None,) * 6)
+SEPARA = Tela("alerta", numero=-1)      # a tela em branco entre dois problemas
 
 
 def nomes_do_sistema(arquivos=("/etc/os-release", "/usr/lib/os-release")):
@@ -166,6 +168,7 @@ class Cerebro:
         self.parado = None          # segundos sem mouse nem teclado
         self.volume = None          # o do musicas.txt ou o de 'upson volume': a placa esquece quando reinicia
         self.quente_desde = None
+        self.sem_rede_desde = None  # quando a rede caiu, enquanto não volta
         self.autoteste_em = None
         self.detectou_em = time.monotonic()
         self.reinicios_vistos = 0
@@ -283,13 +286,16 @@ class Cerebro:
                 self.mostrar_avulso("mensagem", so_ocioso=True)
         for x in (self.usb, self.rede):
             nome = x.ler() if x else None
-            if nome == "semrede" and self.cfg["diagnostico"]["ligado"]:
-                self.saude.marcar("rede")
-            elif nome:
-                if nome == "comrede":
-                    self.saude.limpar("rede")
-                if self.mostrar_avulso(nome, so_ocioso=True) and nome == "comrede":
-                    self._toca("rede_on")          # o modem discado conectando, junto com o "rEdE on"
+            if nome == "semrede":
+                self.sem_rede_desde = agora
+            elif nome == "comrede":
+                self.sem_rede_desde = None
+                self.saude.limpar("rede")
+                self._tira_da_fila(self._e_da_rede)     # o "SEM rEdE" e o A7 ficaram velhos: não barram a volta
+            if nome and self.mostrar_avulso(nome, so_ocioso=True) and nome == "comrede":
+                self._toca("rede_on")              # o modem discado conectando, junto com o "rEdE on"
+        if self.sem_rede_desde is not None and agora - self.sem_rede_desde >= REDE_CAIU and self.cfg["diagnostico"]["ligado"]:
+            self.saude.marcar("rede")              # caiu e não voltou: aí é problema
         h = time.localtime()
         if h.tm_hour != self.hora:
             self.hora = h.tm_hour
@@ -358,6 +364,20 @@ class Cerebro:
         return [x for x in self.fila if self._e_problema(x[0])]
 
     @staticmethod
+    def _e_da_rede(tela):
+        c = diagnostico.CODIGOS["rede"]
+        return tela.anim == "semrede" or tela.codigo == c.codigo or (tela.estado == "alerta" and tela.texto == c.texto)
+
+    def _tira_da_fila(self, tirar):
+        """Tira da fila as telas que 'tirar' aponta, e as telas em branco que separavam os problemas tirados."""
+        with self.trava:
+            fila = [x for x in self.fila if not tirar(x[0])]
+            fila = [x for i, x in enumerate(fila) if x[0] != SEPARA or 0 < i < len(fila) - 1 and fila[i + 1][0] != SEPARA]
+            if fila[:1] != self.fila[:1]:
+                self.fila_ate = None               # o que aparecia saiu: o próximo começa agora
+            self.fila = fila
+
+    @staticmethod
     def _e_problema(tela):
         return bool(tela.codigo) or tela.estado in ("alerta", "erro")
 
@@ -378,7 +398,7 @@ class Cerebro:
         with self.trava:
             problemas = self._problemas_na_fila()
             # uma tela em branco entre dois problemas: os bipes de um não se juntam aos do outro
-            self.fila = problemas + ([(Tela("alerta", numero=-1), 1.2)] if problemas else []) + itens
+            self.fila = problemas + ([(SEPARA, 1.2)] if problemas else []) + itens
             if not problemas:
                 self.fila_ate = None
         avisar(f"Diagnóstico {c.codigo}: {c.nome}{f' ({detalhe})' if detalhe else ''}. {self.saude.fazer(nome, detalhe)}")
