@@ -222,7 +222,9 @@ def mostra_diagnostico():
     b = e.get("placa")
     if e["conectado"] and b:
         porque = {"energia": "foi ligado na energia", "reset": "foi reiniciado", "travou": "travou e o vigia o reiniciou"}[b["causa"]]
-        print(f"Arduino:     USB em {b['usb'] / 1000:.1f} V; {porque}; travou {b['travadas']}x; {b['perdidas']} comando(s) repetido(s)")
+        n = b["travadas"]
+        travou = f"travou {n} {'vezes' if n > 1 else 'vez'}" if n else "nunca travou"
+        print(f"Arduino:     USB em {b['usb'] / 1000:.1f} V; {porque}; {travou}; {b['perdidas']} comando(s) repetido(s)")
     elif not e["conectado"]:
         print("Arduino:     desconectado -", e["erro"])
     passados = [x for x in e["historico"] if x["nome"] not in {a["nome"] for a in achados}]
