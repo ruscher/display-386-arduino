@@ -7,6 +7,9 @@
 
 _upson_rele_arduino() {
 	command -v udevadm >/dev/null 2>&1 || return 0
+	# relê as regras antes: os ganchos do pacman só fazem isso depois deste script, e sem a regra nova o
+	# ModemManager sondaria o Uno (e seguraria a porta por uns 25 s) por causa deste próprio aviso
+	udevadm control --reload 2>/dev/null
 	# só as portas USB-serial: os terminais e as portas da placa-mãe não têm nada com isso
 	udevadm trigger --action=change --subsystem-match=tty --sysname-match='ttyACM*' --sysname-match='ttyUSB*' 2>/dev/null
 	return 0

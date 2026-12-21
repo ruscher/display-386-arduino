@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Versão e créditos do projeto. A versão é a mesma do Makefile e do PKGBUILD (o make check confere)."""
 
-VERSAO = "1.3.0"
+VERSAO = "1.3.1"
 AUTOR = "Rafael Ruscher"
 EMAIL = "rruscher@gmail.com"
 SITE = "https://github.com/ruscher/display-386-arduino"

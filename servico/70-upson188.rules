@@ -8,4 +8,10 @@ ATTRS{idVendor}=="2a03", TAG+="uaccess"
 ATTRS{idVendor}=="1a86", TAG+="uaccess"
 ATTRS{idVendor}=="10c4", TAG+="uaccess"
 ATTRS{idVendor}=="0403", TAG+="uaccess"
+# O Uno original (e o da Arduino.org) se apresenta como modem USB (ttyACM). O ModemManager então o sonda com
+# comandos AT por uns 25 s a cada vez que ele aparece, e nesse tempo nem o serviço nem o upson gravar abrem a
+# porta. Um Arduino nunca é modem. Os clones (CH340, CP2102, FTDI) viram ttyUSB, que o ModemManager não sonda;
+# esses chips também estão em modems de verdade, então ficam de fora.
+ATTRS{idVendor}=="2341", ENV{ID_MM_DEVICE_IGNORE}="1"
+ATTRS{idVendor}=="2a03", ENV{ID_MM_DEVICE_IGNORE}="1"
 LABEL="upson188_fim"
