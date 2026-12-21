@@ -34,9 +34,10 @@ confere("firmware do projeto é um que o serviço aceita", v[0] == sobre.FIRMWAR
 confere("firmware que vem junto é o do .ino", sobre.FIRMWARE_JUNTO == ino, (sobre.FIRMWARE_JUNTO, ino))
 # a regra do udev libera as mesmas placas que o serviço procura; o ModemManager ignora as Arduino (ttyACM)
 import display  # noqa: E402
-regras = (RAIZ / "servico/70-upson188.rules").read_text()
+regras = {linha.strip() for linha in (RAIZ / "servico/70-upson188.rules").read_text().splitlines()
+          if linha.strip() and not linha.lstrip().startswith("#")}         # só as regras ativas, não os comentários
 confere("udev: as placas do serviço têm acesso", all(f'ATTRS{{idVendor}}=="{v:04x}", TAG+="uaccess"' in regras for v in display.USB_CONHECIDOS), regras)
-confere("udev: o ModemManager ignora as Arduino", all(f'ATTRS{{idVendor}}=="{v}", ENV{{ID_MM_DEVICE_IGNORE}}="1"' in regras for v in ("2341", "2a03")))
+confere("udev: o ModemManager ignora as Arduino", all(f'ATTRS{{idVendor}}=="{v}", ENV{{ID_MM_DEVICE_IGNORE}}="1"' in regras for v in ("2341", "2a03")), regras)
 confere("créditos", sobre.AUTOR in sobre.texto() and sobre.EMAIL in sobre.texto())
 
 print(f"\n{'Tudo certo' if not falhas else f'{falhas} falha(s)'}")
