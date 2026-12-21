@@ -12,7 +12,7 @@ As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X par
 - **Robustez:**
   - uma resposta estragada da placa não atrapalha mais a reconexão;
   - o `config.toml` sem permissão de leitura não derruba mais o serviço;
-  - sem inotify livre, os downloads continuam sendo vistos;
+  - sem inotify livre, os downloads continuam sendo vistos, do começo à comemoração do fim;
   - uma disputa rara entre threads ao terminar uma tarefa foi corrigida.
 - **Dois usuários:** se a porta do painel já é de outra sessão, o serviço desiste na hora, com aviso, em vez de reiniciar a cada 5 segundos. O `upson` valida a `porta_http` como o serviço.
 - Revisão completa do firmware e do serviço; testes novos para cada correção.

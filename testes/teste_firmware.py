@@ -328,17 +328,18 @@ if v:     # ------------------------------------------------ circuito, só no Ar
             if (u > 0) != (w > 0): tam.add(n); n = 0
         return len(tam)
     confere("modem: o fim é chiado, e não tom", trocas(7.0, 7.5) >= 8 and trocas(3.4, 3.9) <= 4, (trocas(7.0, 7.5), trocas(3.4, 3.9)))
-    # o volume muda na hora, mesmo com os trechos do modem emendados sem pausa
+    # o volume muda na hora, mesmo com os trechos do modem emendados sem pausa: de 5,72 s ao fim (8,79 s) o timer não
+    # para (bong, pshh, FSK, kshhh, kshhh), então só o 'V' pode baixar o som ali. Com o 'V' que só guardava o valor, não baixava
     with tempfile.TemporaryDirectory() as pasta:
         arq = f"{pasta}/volume.f32"
-        v(f"som {arq}"); cmd(f"S {MODEM}"); time.sleep(5); cmd("V 0"); time.sleep(4.5); v("som"); cmd("V 100")
+        v(f"som {arq}"); cmd(f"S {MODEM}"); time.sleep(6.5); cmd("V 0"); time.sleep(3); v("som"); cmd("V 100")
         y = array.array("f"); y.frombytes(Path(arq).read_bytes())
     ini = next(i for i, a in enumerate(y) if a)
     def forca(de, ate):
         a = y[ini + int(de * 62500):ini + int(ate * 62500)]
         return sum(abs(u) for u in a) / max(1, len(a))
-    confere("V 0 no meio do modem cala na hora", forca(3.5, 4.5) > 0.01 and forca(5.6, 8.5) < forca(3.5, 4.5) / 50,
-            (forca(3.5, 4.5), forca(5.6, 8.5)))
+    confere("V 0 no meio do modem cala na hora", forca(5.85, 6.35) > 0.01 and forca(6.9, 8.6) < forca(5.85, 6.35) / 50,
+            (forca(5.85, 6.35), forca(6.9, 8.6)))
     cmd("O 0"); cmd("N")
 
     # ligar: "Hello" e depois a barra de carregando, até o PC falar. Olha o display, porque perguntar já seria falar

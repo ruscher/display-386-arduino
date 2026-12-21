@@ -219,8 +219,8 @@ class Vigia:
 
 
 class SemVigia:
-    """No lugar do Vigia quando o Linux nega mais um inotify (o limite é de 128 por usuário): os downloads ainda são
-    vistos crescendo, só a troca de nome no fim fica sem aviso imediato."""
+    """No lugar do Vigia quando o Linux nega mais um inotify (o limite é de 128 por usuário): as pastas são varridas
+    do mesmo jeito, e o fim é o parcial que some deixando o arquivo final (Downloads.ler)."""
     def vigiar(self, pasta):
         return -1
 
@@ -256,7 +256,7 @@ class Downloads:
                 del self.vigiadas[pasta]
         for pasta in querer - self.vigiadas.keys():
             n = self.vigia.vigiar(pasta)
-            if n >= 0:
+            if n >= 0 or isinstance(self.vigia, SemVigia):     # sem vigia, a pasta ainda é varrida
                 self.vigiadas[pasta] = n
 
     def _pastas_dos_navegadores(self, pids):
@@ -302,6 +302,10 @@ class Downloads:
                         novos[e.path] = e.stat().st_size
             except OSError:
                 continue
+        if isinstance(self.vigia, SemVigia):  # sem os avisos do inotify: o parcial sumiu e o arquivo final ficou
+            for c in self.tamanhos.keys() - novos.keys():
+                fim = next(f for f in self.FINAIS if c.endswith(f))
+                self.concluidos += os.path.exists(c[:-len(fim)])
         if any(t > self.tamanhos.get(c, t) for c, t in novos.items()):
             self.ate = agora + 5
         self.tamanhos = novos

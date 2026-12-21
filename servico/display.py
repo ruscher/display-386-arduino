@@ -55,9 +55,10 @@ def identidade_das_musicas(resposta):
     for parte in resposta.split():
         if parte.startswith("musicas="):
             try:
-                return int(parte.split("=", 1)[1])
+                n = int(parte.split("=", 1)[1])
             except ValueError:
                 return None
+            return n if 0 <= n < 65536 else None      # 16 bits; fora disso, a linha veio estragada
     return None
 
 

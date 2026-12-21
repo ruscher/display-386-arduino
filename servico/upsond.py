@@ -273,8 +273,8 @@ class Cerebro:
             self.temp = self.termometro.ler()
             if self.cfg["diagnostico"]["ligado"]:
                 self.saude.temperatura(self.temp)
+        self._ve_atividade(cheia)              # antes dos acontecimentos: o modem olha se começou um filme agora
         self._acontecimentos()
-        self._ve_atividade(cheia)
         return {k: v for k, v in achados.items() if v}, parado
 
     def _acontecimentos(self):
@@ -817,7 +817,7 @@ class Cerebro:
         elif a in ("tocar", "parar", "turbo", "volume"):
             if a == "tocar" and p.get("nome") not in self.musicas:
                 raise ValueError(f"música desconhecida; existem: {', '.join(self.musicas)}")
-            if a == "tocar" and self.musicas_gravadas() is False:
+            if a == "tocar" and self.display.conectar() and self.musicas_gravadas() is False:
                 raise ValueError("o musicas.txt mudou depois da última gravação: rode 'upson gravar' (o Arduino tocaria a música errada)")
             r = self.display.comando("S" if a == "parar" else f"S {self.musicas.index(p['nome'])}" if a == "tocar"
                                      else f"U {inteiro('valor', 0, 1)}" if a == "turbo" else f"V {inteiro('valor', 0, 100)}")
