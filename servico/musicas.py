@@ -5,6 +5,7 @@
 import math
 import re
 import sys
+import zlib
 from pathlib import Path
 
 import caminhos
@@ -97,6 +98,13 @@ def transpoe(notas, oitava):
     return [(t + 12 * oitava if t else 0, ms) for t, ms in notas]
 
 
+def identidade(musicas, eventos):
+    """16 bits que mudam com as notas e as listas do turbo (o volume não conta: vai pela serial). O Arduino informa a da
+    tabela gravada nele, e o serviço confere com a do musicas.txt: sem regravar, 'S n' tocaria a música errada."""
+    dados = [list(musicas.values())] + [eventos[k] for k in ("turbo_ligado", "turbo_desligado")]
+    return zlib.crc32(repr(dados).encode()) & 0xFFFF
+
+
 def gerar_h():
     musicas, eventos, volume = ler()
     todos = nomes(musicas)
@@ -109,7 +117,7 @@ def gerar_h():
         s += [f"const Nota N{i}[] PROGMEM = {{ // {n}", "  " + ", ".join(f"{{{t},{ms}}}" for t, ms in musicas[n]), "};"]
     s += ["const Musica MUSICAS[] PROGMEM = {"] + [f"  {{N{i}, {len(musicas[n])}}}, // {i} {n}" for i, n in enumerate(musicas)] + ["};",
           f"#define TOTAL_MUSICAS {len(musicas)}   // depois delas, os efeitos: {', '.join(f'{len(musicas) + i} {e}' for i, e in enumerate(EFEITOS))}",
-          f"#define VOLUME_INICIAL {volume}"]
+          f"#define VOLUME_INICIAL {volume}", f"#define MUSICAS_ID {identidade(musicas, eventos)}   // muda com as notas e o turbo"]
     for k in ("turbo_ligado", "turbo_desligado"):
         lista, num = eventos[k]
         s += [f"const uint8_t {k.upper()}_MUSICAS[] PROGMEM = {{{', '.join(str(todos.index(n)) for n in lista)}}};", f"#define {k.upper()}_NUMERO {num}"]

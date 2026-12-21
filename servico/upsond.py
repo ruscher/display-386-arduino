@@ -46,6 +46,7 @@ PADRAO = {
 PINOS_SEG = [*range(2, 9), *range(11, 19)]      # D9 e D10 são do speaker e A5 (19) do botão turbo
 THRILLER_DE_NOVO = 600      # segundos: se o processador ficar esquentando e esfriando, a música não repete antes disso
 REDE_CAIU = 30             # segundos sem rede até virar o problema A7; antes disso é só o "SEM rEdE" (o celular reconectando)
+MODEM_DE_NOVO = 300         # segundos: com o Wi-Fi caindo e voltando, o modem não toca a cada volta
 COMEMORAR_DE_NOVO = 20      # segundos: a música tem 19, e uma instalação com várias barras não deve recomeçá-la
 TAREFAS = {"instalando", "baixando", "copiando", "carregando", "aguardando", "progresso"}      # todas usam a barra que vai e volta
 CARREGANDO = "pingue"
@@ -112,7 +113,7 @@ def ler_config(caminho=None):
         lido = tomllib.loads(caminho.read_text())
     except FileNotFoundError:
         return c
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         avisar(f"config.toml com erro ({e}); usando os valores padrão")
         return c
     secoes = [(c, lido)] + [(c[s], lido[s]) for s in ("temperatura", "detectar", "diagnostico", "turbo") if isinstance(lido.get(s), dict)]
@@ -179,9 +180,12 @@ class Cerebro:
         try:
             lidas, self.eventos, self.volume = musicas.ler()
             self.musicas = musicas.nomes(lidas)       # na ordem do Arduino: as músicas e, por último, o modem
+            self.musicas_id = musicas.identidade(lidas, self.eventos)
         except (OSError, ValueError) as e:
             avisar(f"musicas.txt: {e}")
-            self.musicas = []
+            self.musicas, self.musicas_id = [], None
+        self.avisou_musicas = None  # a identidade da placa sobre a qual já avisamos
+        self.modem_de_novo = 0.0
         self._monta_detectores()
         self.desempenho = Desempenho(cfg["turbo"], avisar, lambda: self.rodando) if cfg["turbo"]["desempenho"] else None
         self.proximo_turbo = 0.0
@@ -269,8 +273,8 @@ class Cerebro:
             self.temp = self.termometro.ler()
             if self.cfg["diagnostico"]["ligado"]:
                 self.saude.temperatura(self.temp)
+        self._ve_atividade(cheia)              # antes dos acontecimentos: o modem olha se começou um filme agora
         self._acontecimentos()
-        self._ve_atividade(cheia)
         return {k: v for k, v in achados.items() if v}, parado
 
     def _acontecimentos(self):
@@ -293,7 +297,7 @@ class Cerebro:
                 self.saude.limpar("rede")
                 self._tira_da_fila(self._e_da_rede)     # o "SEM rEdE" e o A7 ficaram velhos: não barram a volta
             if nome and self.mostrar_avulso(nome, so_ocioso=True) and nome == "comrede":
-                self._toca("rede_on")              # o modem discado conectando, junto com o "rEdE on"
+                self._toca_modem()                 # o modem discado conectando, junto com o "rEdE on"
         if self.sem_rede_desde is not None and agora - self.sem_rede_desde >= REDE_CAIU and self.cfg["diagnostico"]["ligado"]:
             self.saude.marcar("rede")              # caiu e não voltou: aí é problema
         h = time.localtime()
@@ -417,7 +421,8 @@ class Cerebro:
             repetida = agora - self.comemorou < COMEMORAR_DE_NOVO
             if repetida and not sempre:
                 return
-            tinha_numero = self.auto and self.auto[1] is not None or self.manual and self.manual["tela"].progresso is not None
+            auto, manual = self.auto, self.manual      # outra thread pode zerar no meio da conta
+            tinha_numero = auto and auto[1] is not None or manual and manual["tela"].progresso is not None
             self.mostrar([(Tela("concluido", progresso=100), 1.6)] * bool(tinha_numero)
                          + [(Tela("concluido", anim="concluido"), animacoes.duracao("concluido") - 0.15)])
             if not repetida:
@@ -448,9 +453,28 @@ class Cerebro:
             return False                       # nada por cima do "Bye" nem da calibração
         if any(t.bipes for t, _ in self.fila[:1]):
             return False                       # não atropela os bipes de um problema: quem conta precisa ouvir todos
-        if nome and nome in self.musicas and not (self.som and self.som.microfone):
+        if nome and nome in self.musicas and not (self.som and self.som.microfone) and self.musicas_gravadas() is not False:
             return self.display.conectado and self.display.comando(f"S {self.musicas.index(nome)}") == "OK"
         return False
+
+    def musicas_gravadas(self):
+        """A placa tem as músicas do musicas.txt? None se não dá para saber (firmware 4.5, ou sem placa)."""
+        da_placa = self.display.musicas_id if self.display.conectado else None
+        if da_placa is None or self.musicas_id is None:
+            return None
+        if da_placa != self.musicas_id and self.avisou_musicas != da_placa:
+            self.avisou_musicas = da_placa
+            avisar("musicas.txt: mudou depois da última gravação; até rodar 'upson gravar', as músicas ficam caladas "
+                   "(o Arduino tocaria a errada)")
+        return da_placa == self.musicas_id
+
+    def _toca_modem(self):
+        """O modem da volta da rede, com respeito: nem dormindo, nem no meio de um filme ou jogo, nem a cada volta."""
+        agora = time.monotonic()
+        if self.dormindo or self.atividade in ("filme", "jogando", "trancado") or agora < self.modem_de_novo:
+            return
+        if self._toca("rede_on"):
+            self.modem_de_novo = agora + MODEM_DE_NOVO
 
     def pedir(self, pid=None, segundos=None, **o_que):
         with self.trava:
@@ -649,6 +673,8 @@ class Cerebro:
                 self.tudo_certo()
         if self.display.conectado and not self.despedida and not calibrando:      # sem placa, ninguém veria: espera
             for nome, detalhe in self.saude.novidades():
+                if nome == "rede" and self.sem_rede_desde is None:
+                    continue                   # a rede voltou bem agora: o A7 já não vale
                 self.anunciar(nome, detalhe)
 
     def _ve_turbo(self):
@@ -696,11 +722,15 @@ class Cerebro:
                 "historico": [self._descreve(x) for x in list(self.saude.historico)],
                 "placa": self.saude.placa, "desempenho": self.desempenho and PERFIS.get(self.desempenho.perfil()),
                 "sistema": list(self.sistema), "nomes": self.nomes,
-                "versao": sobre.VERSAO, "firmware": self.display.versao}
+                "versao": sobre.VERSAO, "firmware": self.display.versao, "musicas_gravadas": self.musicas_gravadas()}
 
     def _descreve(self, x):
         c = diagnostico.CODIGOS[x["nome"]]
         return {**x, "codigo": c.codigo, "titulo": c.nome, "fazer": self.saude.fazer(x["nome"], x["detalhe"])}
+
+    def _solta_manual(self):
+        with self.trava:
+            self.manual = None
 
     def acao(self, p):
         """Executa um pedido {acao: ...}. Levanta ValueError se for inválido."""
@@ -714,9 +744,9 @@ class Cerebro:
         pid = inteiro("pid", 1, 2 ** 31) if p.get("pid") is not None else None
         if a == "concluir":
             self.comemorar(sempre=True)
-            self.manual = None
+            self._solta_manual()
         elif a == "falhou":
-            self.manual = None
+            self._solta_manual()
             self._sem_comemorar()
             self.acusar_erro(sempre=True)
         elif a == "estado":
@@ -736,7 +766,7 @@ class Cerebro:
             self.pedir(pid, None if pid else 120, estado=nome, progresso=valor)
             if valor == 100 and not pid:       # 'upson rodar' espera o programa terminar para saber se deu certo
                 self.comemorar(sempre=True)
-                self.manual = None
+                self._solta_manual()
         elif a == "tarefa":                    # em andamento, sem percentual
             nome = p.get("nome") if p.get("nome") in tuple(TAREFAS) else "carregando"
             self.pedir(pid, estado=nome)
@@ -787,6 +817,8 @@ class Cerebro:
         elif a in ("tocar", "parar", "turbo", "volume"):
             if a == "tocar" and p.get("nome") not in self.musicas:
                 raise ValueError(f"música desconhecida; existem: {', '.join(self.musicas)}")
+            if a == "tocar" and self.display.conectar() and self.musicas_gravadas() is False:
+                raise ValueError("o musicas.txt mudou depois da última gravação: rode 'upson gravar' (o Arduino tocaria a música errada)")
             r = self.display.comando("S" if a == "parar" else f"S {self.musicas.index(p['nome'])}" if a == "tocar"
                                      else f"U {inteiro('valor', 0, 1)}" if a == "turbo" else f"V {inteiro('valor', 0, 100)}")
             if r != "OK":
@@ -940,17 +972,23 @@ class Pagina(SimpleHTTPRequestHandler):
             self.close_connection = True
 
 
+PORTA_OCUPADA = 75      # o upson.service não reinicia com este código: outro serviço já usa a porta do painel
+
+
 def main():
     cfg = ler_config()
-    display = Display(cfg["porta"] or None, avisar)
-    cerebro = Cerebro(cfg, display)
     porta = cfg["porta_http"]
-    Pagina.cerebro = cerebro
-    Pagina.hosts = (f"localhost:{porta}", f"127.0.0.1:{porta}")
+    # a porta primeiro: ocupada, sai antes de abrir a placa e os detectores
     try:
         http = ThreadingHTTPServer(("127.0.0.1", porta), functools.partial(Pagina, directory=str(RAIZ)))
     except OSError as e:
-        sys.exit(f"Não consegui abrir a porta {porta}: {e}. O serviço já está rodando?")
+        avisar(f"Não consegui abrir a porta {porta}: {e}. O serviço já está rodando (talvez em outra sessão)? "
+               "Para dois usuários, mude 'porta_http' no config.toml de um deles.")
+        sys.exit(PORTA_OCUPADA)
+    display = Display(cfg["porta"] or None, avisar)
+    cerebro = Cerebro(cfg, display)
+    Pagina.cerebro = cerebro
+    Pagina.hosts = (f"localhost:{porta}", f"127.0.0.1:{porta}")
     http.daemon_threads = True
     threading.Thread(target=http.serve_forever, daemon=True).start()
     avisar(f"Painel: http://localhost:{porta}")

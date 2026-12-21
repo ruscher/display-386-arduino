@@ -26,7 +26,8 @@ EOF
 
 post_upgrade() {
 	_upson_rele_arduino
-	echo ':: upson188: reinicie o serviço (systemctl --user restart upson) e, se o programa do Arduino mudou, rode: upson gravar'
+	# o daemon-reload faz o systemd do usuário ler a unit nova (o restart sozinho segue a antiga)
+	echo ':: upson188: releia e reinicie o serviço (systemctl --user daemon-reload; systemctl --user restart upson) e, se o programa do Arduino mudou, rode: upson gravar'
 }
 
 post_remove() {

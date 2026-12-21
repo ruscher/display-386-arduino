@@ -91,6 +91,21 @@ with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:
     dl.ler([os.getpid()]); g.write(b"1"); g.flush(); dl.ler([os.getpid()]); g.write(b"1"); g.flush(); r = dl.ler([os.getpid()]); g.close()
     (fora / "y.zip.crdownload").rename(fora / "y.zip"); dl.ler(); confere("download em outra pasta (Salvar como)", r == ("baixando", None) and dl.concluidos == 1, (r, dl.concluidos))
 
+    # sem inotify (o Linux negou mais um): as pastas ainda são varridas e o fim é o parcial que some deixando o final
+    def nega():
+        raise OSError(24, "Too many open files")
+    sem = Path(tmp) / "sem-inotify"; sem.mkdir(); vigia_de_verdade, d.Vigia = d.Vigia, nega
+    try:
+        sv = d.Downloads([sem])
+    finally:
+        d.Vigia = vigia_de_verdade
+    sv.ler()
+    confere("sem inotify a pasta continua vigiada", isinstance(sv.vigia, d.SemVigia) and os.path.realpath(sem) in sv.vigiadas, sv.vigiadas)
+    q = sem / "z.iso.part"; q.write_bytes(b"1"); sv.ler(); q.write_bytes(b"123")
+    confere("sem inotify: download crescendo", sv.ler() == ("baixando", None) and not sv.concluidos)
+    q.rename(sem / "z.iso"); r = sv.ler(); confere("sem inotify: download terminou", r is None and sv.concluidos == 1, (r, sv.concluidos))
+    q = sem / "w.iso.part"; q.write_bytes(b"1"); sv.ler(); q.unlink(); sv.ler(); confere("sem inotify: cancelado não comemora", sv.concluidos == 0)
+
     # jogos: os do menu, os do Steam; a loja aberta não é jogo
     dorme = Path(tmp) / "jogo-teste"; dorme.write_text("#!/bin/sh\nsleep 30\n"); dorme.chmod(0o755); k = subprocess.Popen([dorme]); time.sleep(2.2)
     x = d.Processos(jogos={"jogo-teste"}); x.ler(); confere("jogo aberto", x.jogando)

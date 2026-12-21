@@ -314,7 +314,7 @@ try:
     u("parar"); time.sleep(3); confere("Thriller não repete enquanto está quente", estado()["sensores"]["musica"] is None, estado()["sensores"]); desliga(srv)
     class Falso:
         conectado, pedidos = True, []
-        conexoes = 1
+        conexoes, musicas_id = 1, None
         def conectar(self): return True
         aberturas, reinicios = 1, 0
         def comando(self, c, repetir=True): self.pedidos.append(c); return "OK"
@@ -352,8 +352,9 @@ try:
     modem = f"S {c.musicas.index('modem')}"
     confere("o modem é a última da lista, depois das músicas", c.musicas[-1] == "modem" and c.eventos.get("rede_on") == "modem", (c.musicas, c.eventos))
     c.avisos, c.usb, c.hora = None, None, time.localtime().tm_hour
+    c.atividade, c.dormindo = None, False
     for ocupado in (False, True):
-        c.auto, c.manual, c.fila = ("baixando", None) if ocupado else None, None, []
+        c.auto, c.manual, c.fila, c.modem_de_novo = ("baixando", None) if ocupado else None, None, [], 0
         Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
         mostrou = any(tela.estado == "comrede" for tela, _ in c.fila)
         confere(f"rede voltou{', display ocupado' if ocupado else ''}: {'nada' if ocupado else 'rEdE on com o modem'}",
@@ -368,7 +369,7 @@ try:
     # queda curta (o celular reconectando, ou alguém testando): "SEM rEdE" sem A7, e a volta não é barrada pelo que ficou na fila
     liga_diag, c.cfg["diagnostico"]["ligado"] = c.cfg["diagnostico"]["ligado"], True
     def da_rede(): return [n for n in c.saude.lista() if n["nome"] == "rede"]
-    c.saude.limpar("rede"); c.rede = RedeFalsa("semrede"); c._acontecimentos()
+    c.saude.limpar("rede"); c.modem_de_novo = 0; c.rede = RedeFalsa("semrede"); c._acontecimentos()
     confere("rede caiu: SEM rEdE, ainda sem A7", any(tela.anim == "semrede" for tela, _ in c.fila) and not da_rede(), (c.fila, c.saude.lista()))
     Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
     confere("voltou logo: rEdE on com o modem, no lugar do SEM rEdE",
@@ -379,10 +380,31 @@ try:
     confere("A7 na fila, depois de outro problema", any(tela.codigo == "A7" for tela, _ in c.fila) and len(c.fila) > 8, c.fila)
     Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
     confere("rede voltou: o A7 sai da fila, o outro problema fica", c.fila == outro and not da_rede() and modem not in Falso.pedidos, c.fila)
-    c.fila = []; c.anunciar("rede"); c.fila_ate = time.monotonic() + 9
+    c.fila = []; c.anunciar("rede"); c.fila_ate = time.monotonic() + 9; c.modem_de_novo = 0
     Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
     confere("rede voltou no meio dos bipes do A7: rEdE on com o modem",
             [tela.anim for tela, _ in c.fila] == ["comrede"] and c.fila_ate is None and modem in Falso.pedidos, (c.fila, Falso.pedidos))
+    # o modem não toca a cada volta (Wi-Fi instável), nem dormindo, nem no meio de um filme ou jogo; o "rEdE on" aparece
+    for como, prepara in (("logo depois de outro", lambda: None), ("dormindo", lambda: setattr(c, "dormindo", True)),
+                          ("num filme", lambda: setattr(c, "atividade", "filme")), ("tela bloqueada", lambda: setattr(c, "atividade", "trancado"))):
+        c.fila, c.atividade, c.dormindo = [], None, False
+        if como != "logo depois de outro": c.modem_de_novo = 0
+        prepara(); Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
+        confere(f"rede voltou {como}: rEdE on, sem o modem", any(tela.anim == "comrede" for tela, _ in c.fila) and modem not in Falso.pedidos, (c.fila, Falso.pedidos))
+    c.atividade, c.dormindo, c.fila = None, False, []
+    c.modem_de_novo = time.monotonic() - 1; Falso.pedidos.clear(); c.rede = RedeFalsa("comrede"); c._acontecimentos()
+    confere(f"passados {upsond.MODEM_DE_NOVO // 60} minutos, o modem toca de novo", modem in Falso.pedidos, Falso.pedidos)
+    # musicas.txt mudou e o Arduino não foi regravado: calado, em vez da música errada
+    c.fila, c.modem_de_novo = [], 0; Falso.musicas_id = (c.musicas_id + 1) % 65536; Falso.pedidos.clear()
+    c.rede = RedeFalsa("comrede"); c._acontecimentos()
+    confere("músicas gravadas diferentes: o modem não toca", modem not in Falso.pedidos and c.musicas_gravadas() is False, Falso.pedidos)
+    try: c.acao({"acao": "tocar", "nome": "senna"}); recusou = ""
+    except ValueError as e: recusou = str(e)
+    confere("...e 'upson tocar' explica o que fazer", "upson gravar" in recusou, recusou)
+    Falso.musicas_id = c.musicas_id; c.fila, c.modem_de_novo = [], 0; Falso.pedidos.clear()
+    c.rede = RedeFalsa("comrede"); c._acontecimentos()
+    confere("músicas gravadas iguais: toca", modem in Falso.pedidos and c.musicas_gravadas() is True, Falso.pedidos)
+    Falso.musicas_id = None
     c.cfg["diagnostico"]["ligado"], c.fila, c.rede = liga_diag, [], None
     import caminhos
     confere("sem cópia do usuário, vale o config.toml do projeto", caminhos.do_usuario("config.toml") == caminhos.RAIZ / "config.toml")
@@ -402,6 +424,18 @@ try:
     (T / "ruim.toml").write_text('porta_http = 80\n[diagnostico]\nignorar_programas = ["ok", 3]\n')
     ruim = upsond.ler_config(T / "ruim.toml")      # porta privilegiada e lista com número: ficam os padrões
     confere("porta_http fora de 1024-65535 e lista com item errado são ignoradas", (ruim["porta_http"], ruim["diagnostico"]["ignorar_programas"]) == (8188, []), ruim)
+    (T / "fechado.toml").write_text("brilho = 7\n"); (T / "fechado.toml").chmod(0)
+    fechado = upsond.ler_config(T / "fechado.toml")      # sem permissão de leitura: antes, o serviço reiniciava em laço
+    confere("config.toml sem permissão de leitura: valores padrão", os.geteuid() == 0 or fechado["brilho"] == upsond.PADRAO["brilho"], fechado)
+    # a porta do painel já é de outra sessão: sai na hora com 75 (o systemd não insiste), sem abrir a placa
+    import socket
+    with socket.socket() as ocupa:
+        ocupa.bind(("127.0.0.1", 0)); ocupa.listen(); ocupada = ocupa.getsockname()[1]
+        (T / "config.toml").write_text(f'porta = "{v.porta}"\nporta_http = {ocupada}\n')
+        t0 = time.time(); r = subprocess.run([sys.executable, T / "servico/upsond.py"], capture_output=True, text=True, timeout=60)
+    confere("porta do painel ocupada: sai com 75, logo", r.returncode == upsond.PORTA_OCUPADA == 75 and "porta_http" in r.stdout + r.stderr
+            and time.time() - t0 < 15 and "Arduino:" not in r.stdout, (r.returncode, r.stdout[-500:], r.stderr[-500:]))
+    confere("o upson.service não reinicia com o 75", "RestartPreventExitStatus=75" in (RAIZ / "servico/upson.service.modelo").read_text())
     confere("nenhum erro no registro", "Traceback" not in (T / "log").read_text() and "Erro inesperado" not in (T / "log").read_text(), (T / "log").read_text())
 finally:
     if "srv" in globals() and srv.poll() is None:

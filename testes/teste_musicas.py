@@ -69,5 +69,25 @@ n = len(lidas)
 confere("TOTAL_MUSICAS não conta o modem", f"#define TOTAL_MUSICAS {n} " in h, h[-400:])
 confere("cada música tem a sua tabela, o modem não", h.count("const Nota N") == n and "modem" not in h.split("#define TOTAL_MUSICAS")[0], h[:200])
 
+# ---- a identidade: o serviço confere com a da placa antes de mandar 'S n'
+def ident(texto):
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+        f.write(texto)
+    try:
+        m, e, _ = musicas.ler(Path(f.name))
+        return musicas.identidade(m, e)
+    finally:
+        os.unlink(f.name)
+
+
+base = ident(BASE)
+confere("identidade: o volume não conta (vai pela serial)", ident("volume = 40\n" + BASE) == base)
+confere("identidade: muda com uma nota", ident(BASE.replace("c,e,g", "c,e,a")) != base)
+confere("identidade: muda com a ordem das músicas", ident("b:d=8,o=6,b=200:c,p,d\na:d=4,o=5,b=120:c,e,g\nturbo_ligado = a 133\nturbo_desligado = b 66\n") != base)
+confere("identidade: muda com o turbo", ident(BASE.replace("a 133", "b 133")) != base)
+confere("identidade: cabe em 16 bits", 0 <= base < 65536)
+lidas_h, ev_h, _ = musicas.ler()
+confere("o musicas.h leva a identidade", f"#define MUSICAS_ID {musicas.identidade(lidas_h, ev_h)} " in h, h[-300:])
+
 print(f"\n{total - falhas}/{total} testes passaram")
 sys.exit(falhas > 0)

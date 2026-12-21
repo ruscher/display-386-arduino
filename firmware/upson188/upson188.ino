@@ -14,7 +14,7 @@
     R 1  com um resistor de 330 ohms por barrinha: o display e alimentado pelo 5V.
 
   Protocolo serial (115200, uma linha por comando, resposta "OK ..." ou "ERR ..."):
-    ?            identifica
+    ?            identifica: versao, calibrado e musicas= (a identidade da tabela de musicas gravada)
     A n [v]      animacao n, v vezes (0 = para sempre)
     I            show de ocioso
     P n [a]      progresso 0..100, intercalado com a animacao a
@@ -53,7 +53,7 @@
 #include "animacoes.h"
 #include "musicas.h"
 
-#define VERSAO "4.5"
+#define VERSAO "4.6"
 const uint8_t SEGMENTOS = 15, SEG_UM = 14;
 const uint8_t SEM_PINO = 255;
 const uint8_t PINO_MIN = 2, PINO_MAX = 19;        // D2..D13 e A0..A5 (D0/D1 sao da USB)
@@ -582,10 +582,15 @@ void tocaTom(uint8_t tom) {
   ligaTimer1(tom);
 }
 
-// Comum as notas e a sintese: o topo ja esta escolhido
-void ligaTimer1(uint8_t tom) {
+// A largura dos pulsos para o topo e o volume de agora
+void calculaDuty() {
   dutyAtual = (uint32_t)topo * (emPonte ? DUTY_PONTE : DUTY_MAX) * volume / 10000;
   dutyMeio = dutyAtual / 2;
+}
+
+// Comum as notas e a sintese: o topo ja esta escolhido
+void ligaTimer1(uint8_t tom) {
+  calculaDuty();
   /* PWM rapido, com o topo em ICR1. Primeiro o modo, com o relogio parado; so depois o ICR1. Fora deste modo, o ICR1 e o
      registrador de captura do pino D8, que aqui e uma barrinha: se ela apagasse entre o ICR1 e o modo, o chip trocava o topo
      por zero, e a interrupcao disparava sem parar ate um reset. Acontecia em 1 a cada 2 mil notas. */
@@ -944,7 +949,7 @@ void executa() {
   long a, b = 0;
   switch (linha[0]) {
     case '?':
-      campo(F("OK UPSON188 " VERSAO " calibrado="), cfg.calibrado); Serial.println();
+      campo(F("OK UPSON188 " VERSAO " calibrado="), cfg.calibrado); campo(F(" musicas="), MUSICAS_ID); Serial.println();
       break;
     case 'A':
       if (!leInt(p, 0, TOTAL_ANIMACOES - 1, a) || (*p && !leInt(p, 0, 255, b)) || sobra(p)) return erro();
@@ -1112,7 +1117,9 @@ void executa() {
       break;
     case 'V':
       if (!leInt(p, 0, 100, a) || sobra(p)) return erro();
-      volume = a; ok();
+      volume = a;
+      if (tomAtual) { noInterrupts(); calculaDuty(); interrupts(); }   // vale ja, no meio da nota ou do modem
+      ok();
       break;
     case 'U':
       if (*p) { if (!leInt(p, 0, 1, a) || sobra(p)) return erro(); aconteceuTurbo(a); ok(); break; }

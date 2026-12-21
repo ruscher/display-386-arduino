@@ -6,6 +6,8 @@ StartLimitIntervalSec=0
 ExecStart="@PYTHON@" "@RAIZ@/servico/upsond.py"
 Restart=on-failure
 RestartSec=5
+# 75: a porta do painel já é de outro serviço (outra sessão); tentar de novo a cada 5 s não adianta
+RestartPreventExitStatus=75
 # o serviço dá sinal de vida várias vezes por minuto; calado por 2 minutos, está travado: recomeça
 NotifyAccess=main
 WatchdogSec=120

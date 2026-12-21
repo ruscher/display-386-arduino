@@ -13,7 +13,7 @@
 #   UPSON_SOURCE="git+file://$PWD/.." makepkg
 
 pkgname=upson188
-pkgver=1.2.2
+pkgver=1.3.0
 pkgrel=1
 _nucleo=1.8.8
 pkgdesc='Display UPSON 188 dos gabinetes 386/486 com Arduino Uno: mostra e toca o que o computador está fazendo'

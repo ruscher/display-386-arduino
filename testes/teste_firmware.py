@@ -180,6 +180,9 @@ cmd(f"S {i}"); time.sleep(dur - 0.5); confere("ainda tocando", campos("U")["musi
 confere("termina sozinha", campos("U")["musica"] == "-1")
 confere("silêncio = 0 V", cmd("E").split()[1:][7] == "100")
 
+# ---- a identidade da tabela de músicas: o serviço confere com a do musicas.txt antes de mandar 'S n'
+confere("? informa a identidade das músicas gravadas", f" musicas={musicas.identidade(lista, turbo)}" in cmd("?"), cmd("?"))
+
 # ---- o modem discado: o som do próprio Arduino, logo depois das músicas
 MODEM = len(nomes)
 confere("modem: o número logo depois das músicas", cmd(f"S {MODEM}") == "OK" and campos("U")["musica"] == str(MODEM), campos("U"))
@@ -325,6 +328,18 @@ if v:     # ------------------------------------------------ circuito, só no Ar
             if (u > 0) != (w > 0): tam.add(n); n = 0
         return len(tam)
     confere("modem: o fim é chiado, e não tom", trocas(7.0, 7.5) >= 8 and trocas(3.4, 3.9) <= 4, (trocas(7.0, 7.5), trocas(3.4, 3.9)))
+    # o volume muda na hora, mesmo com os trechos do modem emendados sem pausa: de 5,72 s ao fim (8,79 s) o timer não
+    # para (bong, pshh, FSK, kshhh, kshhh), então só o 'V' pode baixar o som ali. Com o 'V' que só guardava o valor, não baixava
+    with tempfile.TemporaryDirectory() as pasta:
+        arq = f"{pasta}/volume.f32"
+        v(f"som {arq}"); cmd(f"S {MODEM}"); time.sleep(6.5); cmd("V 0"); time.sleep(3); v("som"); cmd("V 100")
+        y = array.array("f"); y.frombytes(Path(arq).read_bytes())
+    ini = next(i for i, a in enumerate(y) if a)
+    def forca(de, ate):
+        a = y[ini + int(de * 62500):ini + int(ate * 62500)]
+        return sum(abs(u) for u in a) / max(1, len(a))
+    confere("V 0 no meio do modem cala na hora", forca(5.85, 6.35) > 0.01 and forca(6.9, 8.6) < forca(5.85, 6.35) / 50,
+            (forca(5.85, 6.35), forca(6.9, 8.6)))
     cmd("O 0"); cmd("N")
 
     # ligar: "Hello" e depois a barra de carregando, até o PC falar. Olha o display, porque perguntar já seria falar

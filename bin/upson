@@ -54,8 +54,10 @@ import caminhos  # noqa: E402
 import sobre  # noqa: E402
 try:
     PORTA = tomllib.loads(caminhos.do_usuario("config.toml").read_text()).get("porta_http", 8188)
-except (OSError, tomllib.TOMLDecodeError):
+except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
     PORTA = 8188
+if type(PORTA) is not int or not 1024 <= PORTA <= 65535:
+    PORTA = 8188                                   # o serviço também ignora um valor fora disso
 URL = f"http://127.0.0.1:{PORTA}"
 abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open   # nunca passa por proxy
 
@@ -66,6 +68,14 @@ class SemServico(Exception):
 
 class Demorou(Exception):
     pass
+
+
+def firmware_antigo(no_arduino):
+    """True se o Arduino tem um firmware mais velho que o que veio junto (ainda aceito, mas sem as novidades)."""
+    try:
+        return tuple(map(int, no_arduino.split("."))) < tuple(map(int, sobre.FIRMWARE_JUNTO.split(".")))
+    except (AttributeError, ValueError):
+        return False
 
 
 def api(pedido=None):
@@ -350,6 +360,10 @@ def principal(args):
                 print("Turbo:      ", "ligado" if s["turbo"] else "desligado", f"(tocando {s['musica']})" if s["musica"] else "")
             if e.get("desempenho"):
                 print("Desempenho: ", e["desempenho"])
+            if e.get("musicas_gravadas") is False:
+                print("Músicas:     o musicas.txt mudou depois da última gravação; caladas até: upson gravar")
+            if firmware_antigo(e.get("firmware")):
+                print("Firmware:   ", f"{e['firmware']} no Arduino; o {sobre.FIRMWARE_JUNTO} veio junto (grave com: upson gravar)")
             if e.get("sistema"):
                 nome, base = e["sistema"]
                 print("Letreiros:  ", nome + (f" e {base}" if base else ""), "(do /etc/os-release)")
