@@ -31,6 +31,7 @@ ino = acha("firmware/upson188/upson188.ino", r'^#define VERSAO "([^"]+)"')
 # sobre.FIRMWARE é o mínimo que o serviço aceita (mesma versão principal, secundária igual ou maior)
 v = tuple(int(x) for x in ino.split("."))
 confere("firmware do projeto é um que o serviço aceita", v[0] == sobre.FIRMWARE[0] and v[1] >= sobre.FIRMWARE[1], (ino, sobre.FIRMWARE))
+confere("firmware que vem junto é o do .ino", sobre.FIRMWARE_JUNTO == ino, (sobre.FIRMWARE_JUNTO, ino))
 confere("créditos", sobre.AUTOR in sobre.texto() and sobre.EMAIL in sobre.texto())
 
 print(f"\n{'Tudo certo' if not falhas else f'{falhas} falha(s)'}")

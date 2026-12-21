@@ -70,6 +70,14 @@ class Demorou(Exception):
     pass
 
 
+def firmware_antigo(no_arduino):
+    """True se o Arduino tem um firmware mais velho que o que veio junto (ainda aceito, mas sem as novidades)."""
+    try:
+        return tuple(map(int, no_arduino.split("."))) < tuple(map(int, sobre.FIRMWARE_JUNTO.split(".")))
+    except (AttributeError, ValueError):
+        return False
+
+
 def api(pedido=None):
     req = urllib.request.Request(URL + ("/api/acao" if pedido else "/api/estado"), headers={"X-Upson": "1"},
                                  data=json.dumps(pedido).encode() if pedido else None)
@@ -354,6 +362,8 @@ def principal(args):
                 print("Desempenho: ", e["desempenho"])
             if e.get("musicas_gravadas") is False:
                 print("Músicas:     o musicas.txt mudou depois da última gravação; caladas até: upson gravar")
+            if firmware_antigo(e.get("firmware")):
+                print("Firmware:   ", f"{e['firmware']} no Arduino; o {sobre.FIRMWARE_JUNTO} veio junto (grave com: upson gravar)")
             if e.get("sistema"):
                 nome, base = e["sistema"]
                 print("Letreiros:  ", nome + (f" e {base}" if base else ""), "(do /etc/os-release)")
