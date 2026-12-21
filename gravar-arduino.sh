@@ -88,9 +88,22 @@ if [[ ${1:-} == --restaurar ]]; then
   echo "Programa original restaurado. O serviço 'upson' ficou parado."
   exit 0
 fi
-if [[ $MODO == projeto ]]; then
-  cli upload -b arduino:avr:uno -p "$PORTA" firmware/upson188
-else
-  avrdude_ -p atmega328p -c arduino -P "$PORTA" -b 115200 -D -U "flash:w:$HEX:i"
-fi
+grava() {
+  if [[ $MODO == projeto ]]; then
+    cli upload -b arduino:avr:uno -p "$PORTA" firmware/upson188
+  else
+    avrdude_ -p atmega328p -c arduino -P "$PORTA" -b 115200 -D -U "flash:w:$HEX:i"
+  fi
+}
+# Placa recém-ligada: o ModemManager pode estar sondando a porta (uns 25 s) e ela responde "busy". Espera e tenta de novo.
+SAIDA="$(mktemp)"; trap 'rm -f "$SAIDA"; religa' EXIT
+for tentativa in 1 2 3 4; do
+  if grava 2>&1 | tee "$SAIDA"; then break; fi
+  if ((tentativa < 4)) && grep -qi "busy" "$SAIDA"; then
+    echo "A porta $PORTA está ocupada por outro programa (o ModemManager sonda placas recém-ligadas). Tentando de novo em 10 s..." >&2
+    sleep 10
+  else
+    exit 1
+  fi
+done
 echo "Pronto: programa gravado em $PORTA."

@@ -2,6 +2,15 @@
 
 As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X para mudanças que pedem montar ou configurar de novo. O programa do Arduino (firmware) tem numeração própria. Quando o serviço passa a pedir um firmware mais novo, `upson gravar` grava o que veio junto.
 
+## 1.3.1 (21/12/2026)
+
+- **Correção:** o `upson gravar` podia falhar com "Device or resource busy" logo depois de instalar o pacote ou de ligar a placa. O ModemManager achava que o Uno original era um modem e prendia a porta por uns 25 segundos, mandando comandos AT para ele. Agora:
+  - a regra do udev manda o ModemManager ignorar as placas Arduino (os clones com CH340, CP2102 ou FTDI ele já não sondava);
+  - a instalação do pacote relê as regras do udev antes de avisar as portas;
+  - se a porta estiver ocupada, o `upson gravar` espera e tenta de novo, até 3 vezes.
+- O firmware compilado pelo pacote (avr-gcc 16) foi gravado e conferido na placa real.
+- Firmware: continua o 4.6.
+
 ## 1.3.0 (21/12/2026)
 
 - **Firmware 4.6.** O 4.5 continua aceito, mas vale gravar com `upson gravar`.

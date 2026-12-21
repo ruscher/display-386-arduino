@@ -6,7 +6,7 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-[![Versão 1.3.0](https://img.shields.io/badge/vers%C3%A3o-1.3.0-0b6b45)](CHANGELOG.md)
+[![Versão 1.3.1](https://img.shields.io/badge/vers%C3%A3o-1.3.1-0b6b45)](CHANGELOG.md)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
@@ -554,6 +554,12 @@ Troque o fio dela por um que funciona. Se a falha mudar de lugar, é o fio; se c
 <summary><b>Aparecem desenhos sem sentido</b></summary>
 
 Falta calibrar, ou algum fio mudou de lugar. Refaça a calibração.
+</details>
+
+<details>
+<summary><b><code>upson gravar</code>: "Device or resource busy"</b></summary>
+
+Outro programa está com a porta do Arduino. Quase sempre é o ModemManager: o Uno original se apresenta como modem USB, e o ModemManager o sonda por uns 25 segundos sempre que ele aparece. Desde a versão 1.3.1, o `upson gravar` espera e tenta de novo sozinho, e o pacote manda o ModemManager ignorar as placas Arduino. Se ainda acontecer, espere meio minuto e rode `upson gravar` outra vez.
 </details>
 
 <details>
