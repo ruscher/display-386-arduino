@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Conversa com o Arduino pela USB. Reconecta sozinho se o cabo for tirado."""
+import os
 import termios
 import threading
 import time
@@ -49,6 +50,25 @@ def portas_possiveis(serie=None):
     return [d for _, d, _ in sorted(lista, reverse=True)]
 
 
+def identidade_das_musicas(resposta):
+    """O 'musicas=N' da resposta ao '?', ou None (firmware 4.5 não informa)."""
+    for parte in resposta.split():
+        if parte.startswith("musicas="):
+            try:
+                return int(parte.split("=", 1)[1])
+            except ValueError:
+                return None
+    return None
+
+
+def ligacao(porta):
+    """Identifica esta ligação do aparelho na USB: o /dev é recriado quando ele sai e volta, e a marca muda."""
+    try:
+        return porta, os.stat(porta).st_ctime_ns
+    except OSError:
+        return None
+
+
 def numero_de_serie(porta):
     return next((p.serial_number for p in list_ports.comports() if p.device == porta and p.serial_number), None)
 
@@ -73,6 +93,10 @@ class Display:
         self.viu_inicio = False     # a placa anunciou que acabou de ligar enquanto a chamávamos
         self.serie = None           # número de série da placa que respondeu como UPSON
         self.acordada = None        # (porta, versão) da placa recusada que já mandamos para o show
+        # aparelhos que não responderam como UPSON nem depois do reset: abrir a porta reinicia muitos deles (outro
+        # Arduino, uma impressora 3D), então só são chamados de novo depois de sair e voltar à USB, ou de 'upson gravar'
+        self.mudas = set()
+        self.musicas_id = None      # a identidade da tabela de músicas gravada na placa (firmware 4.6 em diante)
 
     def _fecha_porta(self):
         self.conectado = False
@@ -134,6 +158,8 @@ class Display:
                 return False
             motivo, espera = "", 3
             for porta in candidatas:
+                if not self.porta_fixa and ligacao(porta) in self.mudas and not (self.serie and numero_de_serie(porta) == self.serie):
+                    continue                   # a placa do display, já conhecida, é sempre chamada
                 try:
                     self.serial = serial.Serial(porta, 115200, timeout=0.5, write_timeout=1, exclusive=True)
                     self._nao_reinicia_ao_fechar()
@@ -146,6 +172,7 @@ class Display:
                         if firmware_serve(versao):
                             self.porta, self.versao, self.ultimo_erro = porta, versao, ""
                             self.serie = numero_de_serie(porta) or self.serie
+                            self.musicas_id = identidade_das_musicas(r)
                             self.conexoes += 1
                             self.conectado = True
                             self.avisar(f"Arduino: conectado em {porta} (firmware {versao})")
@@ -156,10 +183,12 @@ class Display:
                         self._acorda_recusada(porta, versao)
                     else:
                         motivo = motivo or f"{porta} não respondeu; grave o programa com: upson gravar"
+                        if not self.porta_fixa:
+                            self.mudas.add(ligacao(porta))
                 except ERROS_USB as e:
                     motivo = f"não consegui abrir {porta}: {e}"
                 self._fecha_porta()
-            self._falhou(motivo, espera)
+            self._falhou(motivo or "nenhuma placa respondeu como o display; grave o programa com: upson gravar", espera)
             return False
 
     def _acorda_recusada(self, porta, versao):
@@ -195,7 +224,10 @@ class Display:
         for _ in range(4):
             l = self._linha()
             if "partidas=" in l:
-                return int(l.split("partidas=")[1].split()[0])
+                try:
+                    return int(l.split("partidas=")[1].split()[0])
+                except (ValueError, IndexError):
+                    return None
         return None
 
     def _explica_mudez(self):
@@ -284,6 +316,13 @@ class Display:
         c = self._campos("U", espera)
         if not c or "em5v" not in c:
             return None
+        try:
+            return self._sensores(c)
+        except (KeyError, ValueError):         # uma linha que chegou estragada pela USB
+            return None
+
+    @staticmethod
+    def _sensores(c):
         musica = int(c["musica"])
         return {"turbo": c["turbo"] == "1", "musica": None if musica < 0 else musica, "nota": int(c["nota"]),
                 "speaker": None if c["speaker"] == "2" else c["speaker"] == "1",      # None = tocando, não dá para medir
@@ -294,6 +333,12 @@ class Display:
         c = self._campos("!")
         if not c or "causa" not in c:
             return None
+        try:
+            return self._saude(c)
+        except (KeyError, ValueError):
+            return None
+
+    def _saude(self, c):
         onde, comando = int(c["onde"]), int(c["comando"])
         self.partidas = int(c["partidas"]) if "partidas" in c else None
         return {"ligado": int(c["ligado"]), "causa": c["causa"], "travadas": int(c["travadas"]),
@@ -305,7 +350,10 @@ class Display:
         c = self._campos("D", espera)
         if not c or c.get("prova") != "1":
             return None
-        return {"toca": ("nada", "barrinha", "energia")[int(c["toca"])], "volts": int(c["mv"]) / 1000}
+        try:
+            return {"toca": ("nada", "barrinha", "energia")[int(c["toca"])], "volts": int(c["mv"]) / 1000}
+        except (KeyError, ValueError, IndexError):
+            return None
 
     def fios(self, resistores=True):
         """Confere cada fio de barrinha: {pino: 'barrinha' | 'comum' | 'solto' | 'terra' | 'energia' | 'sem_resistor' | 'unido'

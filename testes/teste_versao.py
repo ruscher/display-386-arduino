@@ -28,7 +28,9 @@ confere("Makefile", acha("Makefile", r"^VERSION\s*=\s*(\S+)") == sobre.VERSAO, a
 confere("PKGBUILD", acha("pkgbuild/PKGBUILD", r"^pkgver=(\S+)") == sobre.VERSAO, acha("pkgbuild/PKGBUILD", r"^pkgver=(\S+)"))
 confere("versão no formato X.Y.Z", re.fullmatch(r"\d+\.\d+\.\d+", sobre.VERSAO) is not None, sobre.VERSAO)
 ino = acha("firmware/upson188/upson188.ino", r'^#define VERSAO "([^"]+)"')
-confere("firmware do projeto é o que o serviço pede", tuple(int(x) for x in ino.split(".")) == sobre.FIRMWARE, ino)
+# sobre.FIRMWARE é o mínimo que o serviço aceita (mesma versão principal, secundária igual ou maior)
+v = tuple(int(x) for x in ino.split("."))
+confere("firmware do projeto é um que o serviço aceita", v[0] == sobre.FIRMWARE[0] and v[1] >= sobre.FIRMWARE[1], (ino, sobre.FIRMWARE))
 confere("créditos", sobre.AUTOR in sobre.texto() and sobre.EMAIL in sobre.texto())
 
 print(f"\n{'Tudo certo' if not falhas else f'{falhas} falha(s)'}")

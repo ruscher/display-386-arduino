@@ -2,6 +2,21 @@
 
 As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X para mudanças que pedem montar ou configurar de novo. O programa do Arduino (firmware) tem numeração própria. Quando o serviço passa a pedir um firmware mais novo, `upson gravar` grava o que veio junto.
 
+## 1.3.0 (21/12/2026)
+
+- **Firmware 4.6.** O 4.5 continua aceito, mas vale gravar com `upson gravar`.
+  - O Arduino informa quais músicas tem gravadas. Se o `musicas.txt` mudou e ninguém regravou, o serviço deixa o speaker quieto e avisa no `upson status`, em vez de tocar a música errada (ou outra no lugar do modem).
+  - Volume novo (`upson volume`) vale na hora, até no meio do modem.
+- **O modem com bom senso:** não toca durante um filme ou um jogo, com a tela bloqueada, com a carinha dormindo, nem mais de uma vez a cada 5 minutos. O "rEdE on" aparece do mesmo jeito.
+- **Outros aparelhos na USB:** uma impressora 3D ou outro Arduino que não responde era aberto (e reiniciado) a cada poucos segundos enquanto o display estava desligado. Agora é chamado uma vez só, e de novo quando volta à USB.
+- **Robustez:**
+  - uma resposta estragada da placa não atrapalha mais a reconexão;
+  - o `config.toml` sem permissão de leitura não derruba mais o serviço;
+  - sem inotify livre, os downloads continuam sendo vistos;
+  - uma disputa rara entre threads ao terminar uma tarefa foi corrigida.
+- **Dois usuários:** se a porta do painel já é de outra sessão, o serviço desiste na hora, com aviso, em vez de reiniciar a cada 5 segundos. O `upson` valida a `porta_http` como o serviço.
+- Revisão completa do firmware e do serviço; testes novos para cada correção.
+
 ## 1.2.2 (20/12/2026)
 
 - README com a animação do "rEdE on" e o print novo da página **Turbo e música**, com o botão do modem.

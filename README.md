@@ -6,7 +6,7 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-[![Versão 1.2.2](https://img.shields.io/badge/vers%C3%A3o-1.2.2-0b6b45)](CHANGELOG.md)
+[![Versão 1.3.0](https://img.shields.io/badge/vers%C3%A3o-1.3.0-0b6b45)](CHANGELOG.md)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
@@ -24,7 +24,7 @@ Também faz o **diagnóstico do computador** no estilo dos bipes das placas-mãe
 Tudo vem com um **tutorial passo a passo** no navegador, com fotos da placa e os fios desenhados por cima, uma ponta de prova para achar os pinos, calibração com cliques e um simulador.
 
 > [!NOTE]
-> **Novidades da versão 1.2:** o barulho do modem discado quando a rede volta ([ouça](docs/sons/modem.mp3)), o display que não fica mais apagado depois de um reboot com o programa antigo gravado, e o alerta A7 só quando a rede cai de verdade. Veja o [histórico de versões](CHANGELOG.md).
+> **Novidades:** o barulho do modem discado quando a rede volta ([ouça](docs/sons/modem.mp3)), agora sem tocar no meio de filmes e jogos nem a cada volta do Wi-Fi. O firmware 4.6 diz quais músicas tem gravadas, e o serviço não toca mais a errada depois de mudar o `musicas.txt`. Veja o [histórico de versões](CHANGELOG.md).
 
 ## Sumário
 
@@ -84,7 +84,14 @@ Quando a rede volta, o display mostra "rEdE on" e o speaker imita a conexão de 
 
 Os tons são os de verdade (350 + 440 Hz, DTMF, 2100 Hz, FSK do V.21). O próprio Arduino sintetiza dois tons ao mesmo tempo e o chiado, com a mesma corrente de uma nota comum. [Ouça a prévia](docs/sons/modem.mp3), gravada do Arduino virtual dos testes.
 
-Como o "rEdE on", o modem só toca se o display estiver livre: com uma tarefa ou outro aviso na tela, a volta da rede passa em silêncio. O "SEM rEdE" e o A7 da mesma queda não contam: saem da fila quando a rede volta. Para tirar o som, apague a linha `rede_on` do `musicas.txt`. Para trocar, ponha outra música no lugar. O modem também toca com `upson tocar modem` e pode entrar na lista do turbo.
+Como o "rEdE on", o modem só toca se o display estiver livre: com uma tarefa ou outro aviso na tela, a volta da rede passa em silêncio. O "SEM rEdE" e o A7 da mesma queda não contam: saem da fila quando a rede volta.
+
+Para não virar barulho, o modem também fica quieto:
+
+- durante um filme ou um jogo, com a tela bloqueada e com a carinha dormindo;
+- se já tocou nos últimos 5 minutos (Wi-Fi caindo e voltando). O "rEdE on" aparece do mesmo jeito.
+
+Para tirar o som, apague a linha `rede_on` do `musicas.txt`. Para trocar, ponha outra música no lugar. O modem também toca com `upson tocar modem` e pode entrar na lista do turbo.
 
 ### Letreiros com o nome do sistema
 
@@ -407,7 +414,7 @@ Depois de mudar: `systemctl --user restart upson`.
 | `cpu_quente` | Processador a 80 °C | Thriller |
 | `rede_on` | A rede volta | `modem`: o modem discado, feito pelo próprio Arduino |
 
-Apague uma linha para ficar em silêncio. Depois de mudar: `upson gravar`.
+Apague uma linha para ficar em silêncio. Depois de mudar: `upson gravar`. Até lá as músicas ficam caladas, e o `upson status` avisa: o Arduino informa quais músicas tem gravadas (firmware 4.6), e sem isso tocaria a música errada.
 
 Os desenhos ficam em `servico/animacoes.py`, na pasta do projeto, com funções como `letreiro("HELLo")`, `num(188)` e `q("abc", "def")`. Ele gera o código do Arduino e o simulador; depois, `./gravar-arduino.sh`.
 
@@ -461,7 +468,7 @@ O display é de **anodo comum**: cada barrinha acende quando o pino do Arduino v
 
 | Item | Valor |
 |---|---|
-| Versão | 4.5 (`#define VERSAO` em `firmware/upson188/upson188.ino`) |
+| Versão | 4.6 (`#define VERSAO` em `firmware/upson188/upson188.ino`). O serviço aceita do 4.5 em diante |
 | Tamanho | cerca de 21 KB de 32 KB de flash (67%) e 606 bytes de 2 KB de RAM |
 | Conteúdo | 56 animações, 669 quadros e 7 músicas, gerados de `servico/animacoes.py` e `musicas.txt`, e o modem discado |
 | Brilho | BAM (modulação por código binário) de 7 bits a ~490 Hz no Timer2, 63 níveis, com transições suaves |
@@ -485,7 +492,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 
 | Comando | Para quê |
 |---|---|
-| `?` | Identifica: `OK UPSON188 4.5` |
+| `?` | Identifica: `OK UPSON188 4.6 calibrado=1 musicas=33447` (a identidade da tabela de músicas gravada) |
 | `A n [v]` | Animação n, v vezes (0 = para sempre) |
 | `I` | Show de ocioso |
 | `P n [a]` | Progresso 0..100, intercalado com a animação a |
@@ -495,7 +502,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 | `F n` | Despedida: animação n uma vez e fica apagado até o próximo pedido |
 | `Y` / `Y e d [p]` | Barras da música: sozinhas / altura esquerda e direita 0..4 e a batida |
 | `B n` | Brilho 1..63 |
-| `S n` / `S` / `V n` | Toca a música n (a última, depois das do `musicas.txt`, é o modem) / para / volume 0..100 |
+| `S n` / `S` / `V n` | Toca a música n (a última, depois das do `musicas.txt`, é o modem) / para / volume 0..100, que vale na hora |
 | `J l c` | Bipes de diagnóstico: l longos e depois c curtos |
 | `= ms v HEX` | Letreiro livre: 2 a 48 algarismos, ms por passo, v vezes |
 | `# n HEX` / `# n` | Guarda / apaga o nome n do sistema (0 = nome, 1 = base) |
@@ -519,7 +526,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 | Linguagem | Python 3.12+, sem dependências pesadas: `pyserial` e `python-xlib`; `python-gobject` para a acessibilidade (AT-SPI) |
 | Execução | Serviço do usuário do systemd (`upson.service`), reiniciado se travar por 2 minutos |
 | Painel | http://127.0.0.1:8188, só na própria máquina. `GET /api/estado` e `POST /api/acao` (com o cabeçalho `X-Upson`) |
-| Arduino | Achado sozinho pelo USB (Arduino original, CH340, CP2102, FTDI). Reconecta se o cabo sair, repete as mensagens perdidas e só aceita o firmware 4.5 ou um 4.x mais novo |
+| Arduino | Achado sozinho pelo USB (Arduino original, CH340, CP2102, FTDI). Reconecta se o cabo sair, repete as mensagens perdidas e só aceita o firmware 4.5 ou um 4.x mais novo. Outro aparelho na USB que não responde (impressora 3D, outro Arduino) é chamado uma vez só, porque abrir a porta o reinicia |
 | Permissão | O pacote instala `70-upson188.rules` (udev, `uaccess`); na pasta, o `instalar.sh` diz o que fazer |
 | O que observa | Janelas (X11 e wlmaker), barras de progresso (AT-SPI), processos, downloads, som (PipeWire/PulseAudio), notificações, USB, rede, energia (logind), temperatura e sensores (`/sys`), mensagens do kernel e serviços que falham |
 
@@ -571,6 +578,18 @@ O serviço está parado e o Arduino assumiu sozinho. Rode `systemctl --user rest
 <summary><b>Alerta A4 por causa de um serviço que não uso</b></summary>
 
 Ponha o nome dele em `ignorar_servicos`, no `config.toml`. Vale o nome do jeito que aparece no display ou no `systemctl` (ex.: `app-nm-applet@autostart`). O `nmb` do Samba com internet do celular tem um conserto próprio: `./corrigir-samba.sh`.
+</details>
+
+<details>
+<summary><b>Mudei o <code>musicas.txt</code> e as músicas pararam de tocar</b></summary>
+
+As músicas moram no Arduino: rode `upson gravar`. Até lá o serviço deixa o speaker quieto, porque a placa tocaria a música errada (o `upson status` mostra "Músicas: o musicas.txt mudou"). O volume é a exceção: vale ao reiniciar o serviço, sem gravar.
+</details>
+
+<details>
+<summary><b>Dois usuários no mesmo computador</b></summary>
+
+O display é um só, e o serviço de cada um quer a porta 8188 do painel. O segundo desiste na hora, com o aviso no `journalctl --user -u upson`. Se cada um quiser o seu, mude `porta_http` no `config.toml` de um deles; ainda assim, só um conversa com o Arduino por vez.
 </details>
 
 <details>

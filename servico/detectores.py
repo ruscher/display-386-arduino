@@ -218,6 +218,19 @@ class Vigia:
         return eventos
 
 
+class SemVigia:
+    """No lugar do Vigia quando o Linux nega mais um inotify (o limite é de 128 por usuário): os downloads ainda são
+    vistos crescendo, só a troca de nome no fim fica sem aviso imediato."""
+    def vigiar(self, pasta):
+        return -1
+
+    def esquecer(self, numero):
+        pass
+
+    def ler(self):
+        return []
+
+
 class Downloads:
     """Arquivos parciais (.part, .crdownload...) que estão crescendo. Um download termina quando o parcial recebe o
     nome definitivo; se for cancelado ele é apagado, e se for pausado só para de crescer."""
@@ -227,7 +240,12 @@ class Downloads:
         self.fixas = [os.path.realpath(p) for p in pastas]
         self.tamanhos, self.ate, self.concluidos = {}, 0.0, 0
         self.extras, self.ver_extras = {}, 0.0       # pastas escolhidas em "Salvar como" -> até quando olhar
-        self.vigia, self.vigiadas, self.saiu = Vigia(), {}, {}
+        try:
+            self.vigia = Vigia()
+        except OSError as e:
+            print(f"Downloads sem aviso imediato do fim: {e}", flush=True)
+            self.vigia = SemVigia()
+        self.vigiadas, self.saiu = {}, {}
         self._vigia_pastas()
 
     def _vigia_pastas(self):

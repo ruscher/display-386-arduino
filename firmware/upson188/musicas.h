@@ -37,6 +37,7 @@ const Musica MUSICAS[] PROGMEM = {
 };
 #define TOTAL_MUSICAS 7   // depois delas, os efeitos: 7 modem
 #define VOLUME_INICIAL 100
+#define MUSICAS_ID 33447   // muda com as notas e o turbo
 const uint8_t TURBO_LIGADO_MUSICAS[] PROGMEM = {0, 4};
 #define TURBO_LIGADO_NUMERO 133
 const uint8_t TURBO_DESLIGADO_MUSICAS[] PROGMEM = {1, 2};

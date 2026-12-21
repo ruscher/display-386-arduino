@@ -99,6 +99,39 @@ try:
     for v in ("4.1", "3.9", "5.0", "x"):
         assert tenta(v) == (False, []), v
     assert tenta("4.9") == (True, []) and d.comando("N 8") == "OK", msgs
+    # a identidade das músicas gravadas vem na resposta ao "?" (o firmware 4.5 não manda)
+    from display import identidade_das_musicas
+    assert [identidade_das_musicas(r) for r in ("OK UPSON188 4.6 calibrado=1 musicas=33447", "OK UPSON188 4.5 calibrado=1",
+                                                  "OK UPSON188 4.6 calibrado=1 musicas=x")] == [33447, None, None]
+    assert d.musicas_id is None
+    # outro aparelho na USB (impressora 3D, outro Arduino) que não responde: abrir a porta o reinicia, então é chamado
+    # uma vez só, e de novo depois de sair e voltar à USB (o /dev é recriado)
+    import display as modulo
+    MUDO = f"/tmp/upson-mudo-{os.getpid()}"
+    def mudo():
+        mm, ee = pty.openpty(); tty.setraw(ee)
+        if os.path.islink(MUDO): os.unlink(MUDO)
+        os.symlink(os.ttyname(ee), MUDO); return mm, ee
+    def ouviu(mm):
+        n = 0
+        os.set_blocking(mm, False)
+        try:
+            while True: n += len(os.read(mm, 4096))
+        except (BlockingIOError, OSError): return n
+    original = modulo.portas_possiveis
+    modulo.portas_possiveis = lambda serie=None: [MUDO]
+    try:
+        mm, ee = mudo(); outro = Display(None, msgs.append); apertos = []; outro._aperta_reset = lambda: apertos.append(1)
+        assert not outro.conectar() and ouviu(mm) > 0 and apertos == [1], msgs
+        outro.proxima_tentativa = 0
+        assert not outro.conectar() and ouviu(mm) == 0 and apertos == [1], "chamou de novo o aparelho que não é o display"
+        assert "nenhuma placa respondeu" in outro.ultimo_erro, outro.ultimo_erro
+        mm2, ee2 = mudo(); outro.proxima_tentativa = 0          # saiu e voltou à USB
+        assert not outro.conectar() and ouviu(mm2) > 0 and apertos == [1, 1], "religado, devia ser chamado de novo"
+        for f in (mm, ee, mm2, ee2): os.close(f)
+    finally:
+        modulo.portas_possiveis = original
+        if os.path.islink(MUDO): os.unlink(MUDO)
     # versões do firmware: a principal igual e a secundária no mínimo a que o serviço pede (sobre.FIRMWARE)
     p, q = sobre.FIRMWARE
     servem = (f"{p}.{q}", f"{p}.{q + 4}", f"{p}.{q + 10}")
