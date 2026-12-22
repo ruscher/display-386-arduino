@@ -89,7 +89,8 @@ TEMPORARIAS = ("/tmp/", "/var/tmp/", "/dev/shm/")
 def registro_do_travamento(pid, nome):
     """O último travamento deste número e nome, guardado pelo systemd-coredump, em JSON (os testes trocam esta função)."""
     filtro = [f"COREDUMP_PID={pid}"] + [f"COREDUMP_COMM={nome}"] * bool(nome)
-    return subprocess.run(["journalctl", "-b", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", *filtro],
+    # só a janela relida ao entrar: um registro mais velho é de outro travamento com o mesmo número e nome
+    return subprocess.run(["journalctl", "-b", "--since", "-12min", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", *filtro],
                           capture_output=True, text=True, timeout=3).stdout
 
 

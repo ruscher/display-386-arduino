@@ -241,7 +241,7 @@ Este é o resumo do tutorial do navegador, que tem as fotos, os desenhos de cada
 
 ### 1. Grave o programa e separe o material
 
-Com o Arduino na USB, rode `upson gravar` (ou `./gravar-arduino.sh`, na pasta do projeto). As páginas e o serviço precisam do programa do Arduino na versão 4.5 ou mais nova. Separe as [peças](#peças).
+Com o Arduino na USB, rode `upson gravar` (ou `./gravar-arduino.sh`, na pasta do projeto). As páginas e o serviço precisam do programa do Arduino na versão 4.7 ou mais nova. Separe as [peças](#peças).
 
 ### 2. Conheça as placas
 
@@ -544,7 +544,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 | Linguagem | Python 3.12+, sem dependências pesadas: `pyserial` e `python-xlib`; `python-gobject` para a acessibilidade (AT-SPI) |
 | Execução | Serviço do usuário do systemd (`upson.service`), reiniciado se travar por 2 minutos |
 | Painel | http://127.0.0.1:8188, só na própria máquina. `GET /api/estado` e `POST /api/acao` (com o cabeçalho `X-Upson`) |
-| Arduino | Achado sozinho pelo USB (Arduino original, CH340, CP2102, FTDI). Reconecta se o cabo sair, repete as mensagens perdidas e só aceita o firmware 4.5 ou um 4.x mais novo. Outro aparelho na USB que não responde (impressora 3D, outro Arduino) é chamado uma vez só, porque abrir a porta o reinicia |
+| Arduino | Achado sozinho pelo USB (Arduino original, CH340, CP2102, FTDI). Reconecta se o cabo sair, repete as mensagens perdidas e só aceita o firmware 4.7 ou um 4.x mais novo. Outro aparelho na USB que não responde (impressora 3D, outro Arduino) é chamado uma vez só, porque abrir a porta o reinicia |
 | Permissão | O pacote instala `70-upson188.rules` (udev, `uaccess`); na pasta, o `instalar.sh` diz o que fazer |
 | O que observa | Janelas (X11 e wlmaker), barras de progresso (AT-SPI), processos, downloads, som (PipeWire/PulseAudio), notificações, USB, rede, energia (logind), temperatura e sensores (`/sys`), mensagens do kernel e serviços que falham |
 
