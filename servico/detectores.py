@@ -325,6 +325,15 @@ PALAVRAS = [
 
 ERRO = re.compile(r"(?<!nenhum )(?<!sem )(?<!no )(?<!0 )\b(erros?|errors?|falhas?|falhou|fail(ed|ure)|não foi possível|não respond\w+|not responding|"
                   r"crash(ed)?|parou de funcionar|stopped working|exception|segmentation fault)\b", re.I)
+MARCA_DE_TESTE = "[teste do upson188]"
+
+
+def de_teste(texto):
+    """Janela aberta pelos testes do projeto, que rodam na sua sessão: o serviço de verdade não acusa erro por ela.
+    O serviço que os próprios testes sobem (com UPSON_VE_TESTES) vê."""
+    return MARCA_DE_TESTE in texto and not os.environ.get("UPSON_VE_TESTES")
+
+
 # o título destes é o da página ou do arquivo aberto: "Como corrigir o erro 404" não é um erro do computador
 TITULO_LIVRE = re.compile(r"firefox|librewolf|chrom|brave|vivaldi|opera|edge|epiphany|falkon|code|codium|term|konsole|kitty|alacritty|foot|"
                           r"gedit|kate|geany|mousepad|xed|writer|soffice|libreoffice|evince|okular|mpv|vlc|telegram|discord|thunderbird", re.I)
@@ -368,7 +377,7 @@ class _Janelas:
             j = self.abertas[i] = (antes or {}).get(i) or {"desde": agora, "erro": antes is None, "nova": antes is not None}
             if antes is not None and i not in antes and i in normais:
                 self.nova = True
-            if not j["erro"] and agora - j["desde"] < 5 and ERRO.search(titulo) and not TITULO_LIVRE.search(app):
+            if not j["erro"] and agora - j["desde"] < 5 and ERRO.search(titulo) and not TITULO_LIVRE.search(app) and not de_teste(titulo):
                 j["erro"] = self.erro = True
         valores, resultado = {}, None
         for i, (titulo, _) in self.lista.items():
@@ -643,7 +652,8 @@ class BarrasDeProgresso:
                 fila.extend(f for f in map(no.get_child_at_index, range(min(no.get_child_count(), 12))) if f)
             except self.Erro:
                 continue
-        if ERRO.search(" | ".join(textos)):
+        junto = " | ".join(textos)
+        if ERRO.search(junto) and not de_teste(junto):
             with self.trava:
                 self.erros += 1
 
@@ -793,7 +803,7 @@ class Cpu:
         if dt <= 0:
             return None
         self.ant = (t, o)
-        agora = 100 * (dt - do) / dt
+        agora = max(0.0, min(100.0, 100 * (dt - do) / dt))     # o contador de espera do disco pode voltar para trás
         self.uso = round(agora if self.uso is None else 0.6 * self.uso + 0.4 * agora)
         if agora < self.limite:
             self.desde = None

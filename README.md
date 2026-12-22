@@ -6,7 +6,7 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-[![Versão 1.4.1](https://img.shields.io/badge/vers%C3%A3o-1.4.1-0b6b45)](CHANGELOG.md)
+[![Versão 1.4.2](https://img.shields.io/badge/vers%C3%A3o-1.4.2-0b6b45)](CHANGELOG.md)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
@@ -450,8 +450,8 @@ Os alertas (**A**) tocam de 2 a 9 bipes curtos. As falhas graves (**F**) tocam u
 | **F5** | 1 longo + 5 curtos | A memória acabou e o Linux fechou um programa | Feche abas e programas |
 | **F6** | 1 longo + 6 curtos | O processador ou a RAM acusou defeito físico | Reencaixe os pentes e teste com o memtest86+ |
 | **F7** | 1 longo + 7 curtos | Uma ventoinha parou de girar | Veja se há algo preso nas pás ou se o fio soltou |
-| **A2** | 2 curtos | Um programa mostrou uma janela de erro | Leia a janela |
-| **A3** | 3 curtos | Um programa travou e fechou sozinho | `coredumpctl list` |
+| **A2** | 2 curtos | Um programa mostrou uma janela de erro. As que os testes do projeto abrem, com "[teste do upson188]" no título, não contam | Leia a janela |
+| **A3** | 3 curtos | Um programa travou e fechou sozinho. Não contam os que rodavam de `/tmp` (testes recém-compilados), as sondas do Firefox e os de `ignorar_programas` | `coredumpctl list` |
 | **A4** | 4 curtos | Um serviço do sistema falhou | `systemctl status NOME`, ou ponha o nome em `ignorar_servicos` |
 | **A5** | 5 curtos | A memória está quase no fim | Feche abas e programas |
 | **A6** | 6 curtos | O disco está quase cheio | Apague o que não usa |

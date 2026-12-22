@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "servico"))
 import detectores as d
 
 os.environ.pop("NO_AT_BRIDGE", None)
+os.environ["UPSON_VE_TESTES"] = "1"     # as janelas daqui levam a marca de teste: o serviço da sua sessão não as acusa
 falhas = total = 0
 def confere(nome, cond, info=""):
     global falhas, total
@@ -61,13 +62,24 @@ while ("aguardando", None) not in v and time.time() < ate: v += olha(1)[0]
 confere("barra de vai-e-vem", ("aguardando", None) in v, v); z.kill(); z.wait()
 
 # janelas de erro, pelo título ou pelo texto de dentro; uma pergunta comum não é erro
-for args, esp in ((["--error", "--text=Não deu"], True), (["--info", "--title=Aviso", "--text=A gravação falhou no meio"], True),
-                  (["--question", "--title=Pergunta", "--text=Salvar o arquivo?"], False)):
+M = d.MARCA_DE_TESTE
+for args, esp in ((["--error", f"--title=Erro {M}", "--text=Não deu"], True), (["--info", f"--title=Aviso {M}", "--text=A gravação falhou no meio"], True),
+                  (["--question", f"--title=Pergunta {M}", "--text=Salvar o arquivo?"], False)):
     z = subprocess.Popen(["zenity", *args], stderr=subprocess.DEVNULL); viu, ate = False, time.time() + (15 if esp else 8)
     while not viu and time.time() < ate: olha(1); viu = erro or bool(barras.acontecimentos()[0])
     confere(f"janela de erro {args[:2]} -> {esp}", viu == esp); z.kill(); z.wait(); olha(1)
 for t, esp in (("Erro ao abrir o arquivo", 1), ("Falha na gravação", 1), ("Nenhum erro encontrado", 0), ("Operation failed", 1), ("Terror na floresta", 0), ("0 errors", 0)):
     confere(f"texto de erro {t!r}", bool(d.ERRO.search(t)) == bool(esp))
+# o serviço da sua sessão (sem UPSON_VE_TESTES) não acusa as janelas de erro dos testes
+del os.environ["UPSON_VE_TESTES"]
+try:
+    confere("marca de teste: o serviço de verdade ignora", d.de_teste(f"Erro {M}") and not d.de_teste("Erro ao salvar"))
+    z = subprocess.Popen(["zenity", "--error", f"--title=Erro {M}", "--text=Falhou de propósito"], stderr=subprocess.DEVNULL); viu, ate = False, time.time() + 8
+    while not viu and time.time() < ate: olha(1); viu = erro or bool(barras.acontecimentos()[0])
+    confere("janela de erro dos testes não acusa A2 no serviço de verdade", not viu); z.kill(); z.wait(); olha(1)
+finally:
+    os.environ["UPSON_VE_TESTES"] = "1"
+confere("marca de teste: o serviço dos testes vê", not d.de_teste(f"Erro {M}"))
 confere("título de página não é erro", d.TITULO_LIVRE.search("firefox") and not d.TITULO_LIVRE.search("zenity"))
 
 with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:
@@ -125,8 +137,18 @@ for a, esp, como in ((aviso("Ana Souza", "Reunião amanhã", app="Thunderbird"),
                     (aviso("Novo e-mail", "Ana: proposta", app="Firefox"), "email", "Gmail no navegador"),
                     (aviso("Ana", "tudo bem?", app="Telegram"), "mensagem", "conversa não é e-mail"),
                     (aviso("Ana", "manda por e-mail", app="Telegram"), "mensagem", "falar de e-mail numa conversa não é e-mail"),
-                    (aviso("Erro ao enviar", "sem conexão", app="Thunderbird"), "erro", "erro do Thunderbird é erro")):
+                    (aviso("Erro ao enviar", "sem conexão", app="Thunderbird"), "erro", "erro do Thunderbird é erro"),
+                    (aviso("Ana Souza", "Proposta", app="Evolution", desktop_entry="org.gnome.Evolution"), "email", "Evolution"),
+                    (aviso("Reunião às 15h", "Sala 2", app="Evolution Reminders", desktop_entry="org.gnome.Evolution-alarm-notify"), "mensagem", "lembrete da agenda do Evolution não é e-mail"),
+                    (aviso("Ana", "me manda o gmail", app="WebCord"), "mensagem", "conversa num app de chat com 'web' no nome não é e-mail"),
+                    (aviso("Novo e-mail", "Ana: proposta", app="Web", desktop_entry="org.gnome.Epiphany"), "email", "Gmail no GNOME Web"),
+                    (aviso("Gmail", "Ana: proposta", app="Chromium"), "email", "Gmail no Chromium")):
     confere(f"aviso -> {esp} ({como})", S.Avisos.tipo(a) == esp, S.Avisos.tipo(a))
+# uso do processador: o contador de espera do disco (iowait) pode voltar para trás, e o número não passa de 100
+leituras = iter([(1000, 100), (2000, 100), (3000, 50)])      # total, ocioso + espera: a espera caiu 50
+cpu = d.Cpu.__new__(d.Cpu); cpu.limite, cpu.segundos, cpu.desde, cpu.uso = 85, 6, None, None
+cpu._ler = lambda: next(leituras); cpu.ant = cpu._ler(); cpu.ler(); cpu.ler()
+confere("uso do processador nunca passa de 100", 0 <= cpu.uso <= 100, cpu.uso)
 # bateria do notebook: avisa uma vez em cada limite, só descarregando; a do mouse sem fio não conta
 _pasta_pilhas = tempfile.TemporaryDirectory(); pilhas = Path(_pasta_pilhas.name) / "power_supply"
 def pilha(nome, pct, status="Discharging", tipo="Battery", scope=None):

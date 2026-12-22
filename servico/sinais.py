@@ -196,7 +196,8 @@ class Avisos:
     CORREIO = re.compile(r"thunderbird|betterbird|evolution|geary|kmail|mailspring|claws|sylpheed|trojita|balsa|mailnag|"
                          r"gnome-?mail|\bmail\b", re.I)
     EMAIL = re.compile(r"\b(e-?mails?|gmail|outlook|hotmail|caixa de entrada|inbox|new mail|novo e-?mail)\b", re.I)
-    NAVEGADOR = re.compile(r"firefox|librewolf|waterfox|floorp|zen|chrom|brave|vivaldi|opera|edge|epiphany|falkon|web", re.I)
+    NAVEGADOR = re.compile(r"\b(firefox|librewolf|waterfox|floorp|zen|chrom\w*|google-chrome|brave|vivaldi|opera|edge|epiphany|falkon|web)\b", re.I)
+    AGENDA = re.compile(r"alarm|reminder|lembrete|calend|agenda|tasks|tarefas", re.I)     # o Evolution também avisa reuniões
 
     def __init__(self, rodando=lambda: True):
         self.fila = queue.SimpleQueue()
@@ -223,7 +224,8 @@ class Avisos:
         if cls.TERMINOU.search(texto) and cls.FIM.search(texto):
             return "concluido"
         # pelo texto, só no navegador: no Telegram, "manda por e-mail" é conversa
-        return "email" if cls.CORREIO.search(quem) or cls.NAVEGADOR.search(quem) and cls.EMAIL.search(texto) else "mensagem"
+        correio = cls.CORREIO.search(quem) and not cls.AGENDA.search(quem)
+        return "email" if correio or cls.NAVEGADOR.search(quem) and cls.EMAIL.search(texto) else "mensagem"
 
     def _linha(self, linha):
         t = self.tipo(linha)

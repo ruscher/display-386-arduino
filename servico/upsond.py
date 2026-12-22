@@ -479,13 +479,14 @@ class Cerebro:
     def _toca(self, evento):
         """Toca a música do evento, se houver uma no musicas.txt. Fica quieto se o microfone estiver em uso."""
         nome = self.eventos.get(evento)
-        if self.despedida or time.monotonic() < self.calibrando_ate:
-            return False                       # nada por cima do "Bye" nem da calibração
-        if any(t.bipes for t, _ in self.fila[:1]):
-            return False                       # não atropela os bipes de um problema: quem conta precisa ouvir todos
-        if nome and nome in self.musicas and not (self.som and self.som.microfone) and self.musicas_gravadas() is not False:
-            return self.display.conectado and self.display.comando(f"S {self.musicas.index(nome)}") == "OK"
-        return False
+        with self.envio:                       # o "Bye" pode estar saindo agora, em outra thread
+            if self.despedida or time.monotonic() < self.calibrando_ate:
+                return False                   # nada por cima do "Bye" nem da calibração
+            if any(t.bipes for t, _ in self.fila[:1]):
+                return False                   # não atropela os bipes de um problema: quem conta precisa ouvir todos
+            if nome and nome in self.musicas and not (self.som and self.som.microfone) and self.musicas_gravadas() is not False:
+                return self.display.conectado and self.display.comando(f"S {self.musicas.index(nome)}") == "OK"
+            return False
 
     def musicas_gravadas(self):
         """A placa tem as músicas do musicas.txt? None se não dá para saber (firmware 4.5, ou sem placa)."""
@@ -583,8 +584,10 @@ class Cerebro:
             if avulso and not (m and m["tela"].progresso is not None):
                 return avulso
             if m:
-                if m["tela"].estado in ("temperatura", "cpu"):      # o número ao vivo
-                    return Tela("cpu", self.cpu.uso) if m["tela"].estado == "cpu" and self.cpu else Tela("temperatura", self.temp)
+                if m["tela"].estado == "cpu" and self.cpu:          # o número ao vivo
+                    return Tela("cpu", self.cpu.uso)
+                if m["tela"].estado == "temperatura":
+                    return Tela("temperatura", self.temp)
                 return m["tela"]
         auto = self.auto
         if auto and auto[0] == "trabalhando" and self.atividade:
