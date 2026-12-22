@@ -1,0 +1,76 @@
+# A cada tag vX.Y.Z: compila o firmware e publica a release no GitHub, com o texto do CHANGELOG.md e o .hex pronto
+# para gravar sem compilar nada. Para uma tag antiga: Actions > Release > Run workflow, com a tag (ou
+# gh workflow run release.yml -f tag=v1.0.0). Rodar de novo substitui o .hex e o texto.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag (ex.: v1.4.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CLI_VERSAO: 1.6.0
+  CLI_SHA: 321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
+  NUCLEO: arduino:avr@1.8.8
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    name: Release com o firmware
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - name: arduino-cli
+        run: |
+          curl -fsSL -o cli.tgz "https://downloads.arduino.cc/arduino-cli/arduino-cli_${CLI_VERSAO}_Linux_64bit.tar.gz"
+          echo "$CLI_SHA  cli.tgz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/bin" && tar -xzf cli.tgz -C "$RUNNER_TEMP/bin" arduino-cli && rm cli.tgz
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.arduino15
+          key: arduino-${{ env.NUCLEO }}
+      - run: arduino-cli core update-index && arduino-cli core install "$NUCLEO"
+      - name: Compila
+        run: arduino-cli compile -b arduino:avr:uno --output-dir "$RUNNER_TEMP/build" firmware/upson188
+      - name: Monta e publica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao="${TAG#v}"
+          fw="$(sed -n 's/^#define VERSAO "\(.*\)"/\1/p' firmware/upson188/upson188.ino)"
+          hex="upson188-firmware-$fw.hex"
+          cp "$RUNNER_TEMP/build/upson188.ino.hex" "$hex"
+          # o texto da versão no CHANGELOG da tag; as tags de antes dele usam o da main
+          secao() { awk -v v="$versao" '$0 ~ "^## " v " " {f=1; next} f && /^## / {exit} f' "$1"; }
+          git show origin/main:CHANGELOG.md > main.md 2>/dev/null || : > main.md
+          notas="$(if [[ -f CHANGELOG.md ]]; then secao CHANGELOG.md; fi)"
+          [[ -n $notas ]] || notas="$(secao main.md)"
+          printf '%s\n' "$notas" > notas.md
+          cat >> notas.md <<NOTAS
+
+          ---
+          **Instalar:** no Arch, Manjaro ou BigLinux, pelo AUR (\`yay -S upson188\`) ou pelo PKGBUILD da pasta \`pkgbuild/\`; em outra distribuição, \`./instalar.sh\`. O tutorial completo está no [README](https://github.com/ruscher/display-386-arduino/blob/$TAG/README.md).
+
+          **Só o firmware $fw**, sem compilar: com o Arduino Uno na USB e o serviço parado (\`systemctl --user stop upson\`),
+          \`\`\`
+          avrdude -p atmega328p -c arduino -P /dev/ttyACM0 -b 115200 -D -U flash:w:$hex:i
+          \`\`\`
+          Esse .hex leva as músicas do \`musicas.txt\` original. Com músicas suas, use \`upson gravar\`.
+          NOTAS
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "UPSON 188 $versao" --notes-file notas.md
+            gh release upload "$TAG" "$hex" --clobber
+          else
+            gh release create "$TAG" --title "UPSON 188 $versao" --notes-file notas.md --verify-tag "$hex"
+          fi

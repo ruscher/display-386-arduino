@@ -6,7 +6,7 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-[![Versão 1.3.1](https://img.shields.io/badge/vers%C3%A3o-1.3.1-0b6b45)](CHANGELOG.md)
+[![Versão 1.4.0](https://img.shields.io/badge/vers%C3%A3o-1.4.0-0b6b45)](CHANGELOG.md)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
@@ -24,7 +24,7 @@ Também faz o **diagnóstico do computador** no estilo dos bipes das placas-mãe
 Tudo vem com um **tutorial passo a passo** no navegador, com fotos da placa e os fios desenhados por cima, uma ponta de prova para achar os pinos, calibração com cliques e um simulador.
 
 > [!NOTE]
-> **Novidades:** o barulho do modem discado quando a rede volta ([ouça](docs/sons/modem.mp3)), agora sem tocar no meio de filmes e jogos nem a cada volta do Wi-Fi. O firmware 4.6 diz quais músicas tem gravadas, e o serviço não toca mais a errada depois de mudar o `musicas.txt`. Veja o [histórico de versões](CHANGELOG.md).
+> **Novidades da 1.4:** músicas de abertura e de encerramento, no clima das do Windows XP; o uso do processador revezando com a temperatura; e-mail novo e bateria fraca com animação e som; e os programas de teste em `/tmp` não acusam mais o A3. Atualizou? Rode `upson gravar` (firmware 4.7). Veja o [histórico de versões](CHANGELOG.md).
 
 ## Sumário
 
@@ -50,9 +50,11 @@ O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X1
 
 | No computador | No display |
 |---|---|
-| Você está usando o computador | A temperatura do processador: o termômetro sobe, "°C" e o número |
-| Liga, ou volta da suspensão | "HELLo" passa e a barra vai e volta enquanto o sistema carrega |
-| Desliga, reinicia ou suspende | "bYE" passa duas vezes, os olhos se fecham e o display apaga |
+| Você está usando o computador | A temperatura do processador (o termômetro sobe, "°C" e o número) e o uso dele ("CPU" e a porcentagem), revezando: 10 s de um, 5 s do outro |
+| Você entra no computador | "HELLo" passa com uma **música de abertura**, no clima da do Windows XP, e a barra vai e volta enquanto o sistema carrega |
+| Volta da suspensão | "HELLo" e a barra, sem música |
+| Desliga ou reinicia | "bYE" passa duas vezes com a **música de encerramento**, os olhos se fecham e o display apaga |
+| Suspende | "bYE", sem música |
 | Download, instalação, cópia, barra de progresso ou "aguarde" | A barra indo de um lado para o outro, alternando com o percentual quando ele é conhecido |
 | A tarefa termina | "ConCLUIdo", uma carinha feliz e o **Tema da Vitória** no speaker. Download cancelado não comemora |
 | Liga e está tudo em ordem | "TUDO OK" e um bipe curto, como nas placas-mãe antigas |
@@ -63,6 +65,8 @@ O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X1
 | Vídeo em tela cheia | A contagem 3, 2, 1 dos filmes antigos e a película rodando, com brilho baixo |
 | Microfone em uso | "no Ar". Enquanto isso, as músicas de aviso não tocam |
 | A rede volta | "rEdE on" e, no speaker, o barulho de um **modem discado conectando** ([ouça](docs/sons/modem.mp3)) |
+| **E-mail novo** (Thunderbird, Evolution, Geary, Gmail no navegador...) | O envelope chega, "E-MAIL" passa e ele fica aberto, com um "plim" no speaker. Vários e-mails seguidos, uma festa só; num filme ou jogo, sem som |
+| **Bateria fraca** (notebook) | "bAtErIA", a pilha esvaziando e piscando vazia, a porcentagem e um alerta no speaker: aos 15% e de novo aos 5%, só descarregando |
 | Notificação, volume, USB, rede caiu, tela bloqueada | Um envelope, o número do volume ou "MUdo", "USb" chegando ou indo embora, "SEM rEdE", "bLoqUEAdo" |
 | Hora cheia | O número da hora |
 | Compilação ou processador acima de 90% | Um 8 correndo sem parar |
@@ -168,7 +172,15 @@ O pacote do Arch já traz tudo isso.
 
 ### Pelo pacote (Arch, Manjaro, BigLinux)
 
-O pacote `upson188` traz todas as dependências, o programa do Arduino já compilado e a regra do udev que libera a porta do Arduino para quem está na frente do computador.
+O pacote `upson188` traz todas as dependências, o programa do Arduino já compilado e a regra do udev que libera a porta do Arduino para quem está na frente do computador. Pelo AUR:
+
+```sh
+yay -S upson188                           # ou: paru -S upson188
+upson gravar                              # com o Arduino na USB
+systemctl --user enable --now upson
+```
+
+Ou pelo PKGBUILD deste repositório:
 
 ```sh
 git clone https://github.com/ruscher/display-386-arduino.git
@@ -177,6 +189,8 @@ makepkg -si
 upson gravar                              # com o Arduino na USB
 systemctl --user enable --now upson
 ```
+
+Para atualizar: `yay -Syu` (ou `makepkg -si` de novo), depois `systemctl --user daemon-reload`, `systemctl --user restart upson` e, se o firmware mudou, `upson gravar`. Cada [release](https://github.com/ruscher/display-386-arduino/releases) também traz o `.hex` do firmware pronto, para gravar com o `avrdude` sem compilar nada.
 
 O programa fica em `/usr/share/upson188`. Para mudar as opções ou as músicas, `upson config editar` copia o `config.toml` e o `musicas.txt` para `~/.config/upson188/`, e essas cópias passam a valer. Músicas novas precisam do `avr-gcc` e da `avr-libc`, para o `upson gravar` recompilar.
 
@@ -368,6 +382,7 @@ Quando algo vai mal, o display mostra um código, toca o mesmo número de bipes 
 | `upson progresso 45` | Mostra 45% (some após 2 minutos sem atualizar; no 100, comemora) |
 | `upson concluir` / `upson falhou` | Comemora agora, ou mostra "Erro" com dois bipes |
 | `upson temperatura` | Fica na temperatura do processador |
+| `upson cpu` | Fica no uso do processador, em %, ao vivo |
 | `upson numero 166` | Um número de 0 a 199 |
 | `upson texto "ola mundo"` | Passa um texto qualquer |
 | `upson tocar NOME` / `upson parar` | Toca uma música do `musicas.txt` (sem NOME, lista) |
@@ -413,8 +428,12 @@ Depois de mudar: `systemctl --user restart upson`.
 | `concluido` | Uma tarefa termina | Tema da Vitória |
 | `cpu_quente` | Processador a 80 °C | Thriller |
 | `rede_on` | A rede volta | `modem`: o modem discado, feito pelo próprio Arduino |
+| `ligar` | Você entra no computador ("HELLo") | `abertura`, composta para o projeto no clima da do Windows XP |
+| `desligar` | Desliga ou reinicia ("bYE") | `encerramento`, idem |
+| `email` | Chega um e-mail | `carta`, um "plim" curto |
+| `bateria_fraca` | Bateria do notebook a 15% e a 5% | `bateria`, um alerta |
 
-Apague uma linha para ficar em silêncio. Depois de mudar: `upson gravar`. Até lá as músicas ficam caladas, e o `upson status` avisa: o Arduino informa quais músicas tem gravadas (firmware 4.6), e sem isso tocaria a música errada.
+Apague uma linha para ficar em silêncio. Depois de mudar: `upson gravar`. Até lá as músicas ficam caladas, e o `upson status` avisa: o Arduino informa quais músicas tem gravadas (desde o firmware 4.6), e sem isso tocaria a música errada.
 
 Os desenhos ficam em `servico/animacoes.py`, na pasta do projeto, com funções como `letreiro("HELLo")`, `num(188)` e `q("abc", "def")`. Ele gera o código do Arduino e o simulador; depois, `./gravar-arduino.sh`.
 
@@ -468,9 +487,9 @@ O display é de **anodo comum**: cada barrinha acende quando o pino do Arduino v
 
 | Item | Valor |
 |---|---|
-| Versão | 4.6 (`#define VERSAO` em `firmware/upson188/upson188.ino`). O serviço aceita do 4.5 em diante |
-| Tamanho | cerca de 21 KB de 32 KB de flash (67%) e 606 bytes de 2 KB de RAM |
-| Conteúdo | 56 animações, 669 quadros e 7 músicas, gerados de `servico/animacoes.py` e `musicas.txt`, e o modem discado |
+| Versão | 4.7 (`#define VERSAO` em `firmware/upson188/upson188.ino`). O serviço aceita do 4.7 em diante |
+| Tamanho | cerca de 22 KB de 32 KB de flash (68%) e 606 bytes de 2 KB de RAM |
+| Conteúdo | 59 animações, 707 quadros e 11 músicas, gerados de `servico/animacoes.py` e `musicas.txt`, e o modem discado |
 | Brilho | BAM (modulação por código binário) de 7 bits a ~490 Hz no Timer2, 63 níveis, com transições suaves |
 | Som | Timer1 em PWM rápido (62,5 kHz), D9 e D10 em ponte; afinação exata, volume de 0 a 100. Para o modem, um sintetizador de duas vozes, cada uma um tom ou um chiado (gerador pseudoaleatório de 16 bits) |
 | Vigia | Watchdog de 1 s. Se o programa travar, o chip anota onde estava em RAM que o reset não apaga (`.noinit`), reinicia e volta à imagem certa |
@@ -492,7 +511,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 
 | Comando | Para quê |
 |---|---|
-| `?` | Identifica: `OK UPSON188 4.6 calibrado=1 musicas=33447` (a identidade da tabela de músicas gravada) |
+| `?` | Identifica: `OK UPSON188 4.7 calibrado=1 musicas=23977` (a identidade da tabela de músicas gravada) |
 | `A n [v]` | Animação n, v vezes (0 = para sempre) |
 | `I` | Show de ocioso |
 | `P n [a]` | Progresso 0..100, intercalado com a animação a |
@@ -658,7 +677,8 @@ A cada envio ao GitHub, a [CI](.github/workflows/testes.yml):
 
 1. Mude a versão em `servico/sobre.py`, no `Makefile` (`VERSION`) e no `pkgbuild/PKGBUILD` (`pkgver`, com `pkgrel=1`). O `teste_versao.py` confere.
 2. Conte o que mudou no `CHANGELOG.md`.
-3. Junte na `main` e crie a etiqueta `vX.Y.Z`: o PKGBUILD baixa o código dela.
+3. Junte na `main` e crie a etiqueta `vX.Y.Z`: o PKGBUILD baixa o código dela, e o GitHub monta a release sozinho (`.github/workflows/release.yml`), com o texto do CHANGELOG e o `.hex` do firmware.
+4. Atualize o AUR: `pkgbuild/publicar-aur.sh` confere, mostra o que mudou e pergunta antes de enviar.
 
 Mensagens do serviço: `journalctl --user -u upson -f`.
 

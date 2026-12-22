@@ -774,11 +774,12 @@ class Temperatura:
 
 # ------------------------------------------------------------------ processador
 class Cpu:
-    """Processador acima do limite por alguns segundos seguidos."""
+    """Processador acima do limite por alguns segundos seguidos. Em 'uso', a porcentagem suavizada, para o display."""
 
     def __init__(self, limite=85, segundos=6):
         self.limite, self.segundos = limite, segundos
         self.ant, self.desde = self._ler(), None
+        self.uso = None             # 0 a 100, média das últimas leituras (cada uma pula muito sozinha)
 
     @staticmethod
     def _ler():
@@ -792,8 +793,62 @@ class Cpu:
         if dt <= 0:
             return None
         self.ant = (t, o)
-        if 100 * (dt - do) / dt < self.limite:
+        agora = 100 * (dt - do) / dt
+        self.uso = round(agora if self.uso is None else 0.6 * self.uso + 0.4 * agora)
+        if agora < self.limite:
             self.desde = None
             return None
         self.desde = self.desde or time.monotonic()
         return ("trabalhando", None) if time.monotonic() - self.desde >= self.segundos else None
+
+
+# ------------------------------------------------------------------ bateria do notebook
+class Bateria:
+    """A bateria do notebook (as de mouse e teclado sem fio ficam de fora). ler() devolve ("fraca" ou "critica", %) uma vez
+    ao passar de cada limite, descarregando; ligar o carregador, ou ela subir de novo, prepara o próximo aviso."""
+    FOLGA = 3                   # % acima do limite para avisar de novo: perto do limite a leitura oscila
+
+    def __init__(self, fraca=15, critica=5, pasta="/sys/class/power_supply", a_cada=10):
+        self.fraca, self.critica, self.pasta, self.a_cada = fraca, critica, Path(pasta), a_cada
+        self.avisou, self.proxima = None, 0.0
+        self.pct = None             # a última porcentagem lida (None: sem bateria)
+
+    @staticmethod
+    def _texto(arquivo):
+        try:
+            return arquivo.read_text().strip()
+        except OSError:
+            return ""
+
+    def _ler(self):
+        """(porcentagem média das baterias do sistema, descarregando?) ou None."""
+        pcts, descarregando = [], False
+        for b in sorted(self.pasta.glob("*")) if self.pasta.is_dir() else ():
+            if self._texto(b / "type") != "Battery" or self._texto(b / "scope") == "Device":
+                continue
+            try:
+                pcts.append(int(self._texto(b / "capacity")))
+            except ValueError:
+                continue
+            descarregando |= self._texto(b / "status") == "Discharging"
+        return (round(sum(pcts) / len(pcts)), descarregando) if pcts else None
+
+    def ler(self):
+        agora = time.monotonic()
+        if agora < self.proxima:
+            return None
+        self.proxima = agora + self.a_cada
+        lido = self._ler()
+        self.pct = lido[0] if lido else None
+        if not lido:
+            return None
+        pct, descarregando = lido
+        if not descarregando or pct > self.fraca + self.FOLGA:
+            self.avisou = None
+        elif pct <= self.critica and self.avisou != "critica":
+            self.avisou = "critica"
+            return ("critica", pct)
+        elif pct <= self.fraca and self.avisou is None:
+            self.avisou = "fraca"
+            return ("fraca", pct)
+        return None

@@ -75,7 +75,7 @@ jobs:
         run: ruff check --no-cache --select F,E9,B006,B008,PLE servico bin/upson testes
       - name: Shell
         run: |
-          shellcheck *.sh pkgbuild/upson188.install
+          shellcheck *.sh pkgbuild/upson188.install pkgbuild/publicar-aur.sh
           shellcheck -s bash -e SC2034,SC2154,SC2164 pkgbuild/PKGBUILD
 
   pacote:

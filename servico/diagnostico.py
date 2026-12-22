@@ -5,9 +5,11 @@
 Cada problema tem um código: "A" (alerta) toca só bipes curtos; "F" (falha grave) toca um longo antes. O número do
 código é o número de bipes curtos. Um único bipe curto quer dizer "tudo certo".
 Nada aqui precisa de senha de administrador, e nada é consertado sozinho: só se avisa."""
+import json
 import os
 import re
 import shlex
+import subprocess
 import threading
 import time
 from collections import deque, namedtuple
@@ -71,8 +73,8 @@ NUCLEO = [      # o que o kernel escreve -> (problema, como tirar o detalhe)
                                  r"|XFS \((?P<disco3>[\w-]+)\): .*(?:[Cc]orruption|I/O error)")),
     ("usb", re.compile(r"(?P<d>usb \S+): (?:device not accepting address|.*over-current)|usb (?P<d2>\S+): unable to enumerate USB device"
                        r"|(?P<d3>\S+): unable to enumerate USB device", re.I)),
-    ("programa", re.compile(r"^(?:traps: )?(?P<d>.+?)\[\d+\](?:: segfault at| general protection| trap )"
-                            r"|^Process \d+ \((?P<d2>[^)]+)\) of user \d+ dumped core")),
+    ("programa", re.compile(r"^(?:traps: )?(?P<d>.+?)\[(?P<pid>\d+)\](?:: segfault at| general protection| trap )"
+                            r"|^Process (?P<pid2>\d+) \((?P<d2>[^)]+)\) of user \d+ dumped core")),
 ]
 MOTIVOS = {"timeout": "demorou demais para ligar ou desligar", "exit-code": "terminou com erro", "signal": "foi derrubado",
            "core-dump": "travou e fechou", "watchdog": "parou de responder", "start-limit-hit": "falhou várias vezes seguidas",
@@ -80,6 +82,23 @@ MOTIVOS = {"timeout": "demorou demais para ligar ou desligar", "exit-code": "ter
 EVENTO_DURA = 600          # segundos em que um acontecimento (programa que fechou, erro do disco) continua na lista
 # testam a placa de vídeo quebrando de propósito num processo à parte: o navegador continua bem
 SONDAS = {"gfxtest", "glxtest", "vaapitest", "vulkantest"}
+# programas rodando de uma pasta temporária são testes recém-compilados: quebrar faz parte do trabalho
+TEMPORARIAS = ("/tmp/", "/var/tmp/", "/dev/shm/")
+
+
+def executavel(pid, proc="/proc"):
+    """O caminho do programa de um processo que acabou de travar: pelo /proc enquanto o núcleo ainda o guarda,
+    ou pelo registro do systemd-coredump. "" se não der para saber."""
+    try:
+        return os.readlink(f"{proc}/{pid}/exe").removesuffix(" (deleted)")
+    except OSError:
+        pass
+    try:
+        r = subprocess.run(["journalctl", "-b", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", f"COREDUMP_PID={pid}"],
+                           capture_output=True, text=True, timeout=3)
+        return json.loads(r.stdout.splitlines()[-1]).get("COREDUMP_EXE", "") if r.stdout.strip() else ""
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return ""
 
 
 class Saude:
@@ -272,10 +291,14 @@ class Saude:
             m = padrao.search(linha)
             if not m:
                 continue
-            achado = next((v for v in m.groupdict().values() if v), "")
+            grupos = m.groupdict()
+            achado = next((v for k, v in grupos.items() if v and not k.startswith("pid")), "")
             if nome == "disco_defeito" and not self._disco_fixo(achado):
                 return                         # um pendrive tirado sem desmontar também dá erro
             if nome == "programa" and achado.strip() in SONDAS | set(self.a.get("ignorar_programas", ())):
+                return
+            pid = grupos.get("pid") or grupos.get("pid2")
+            if nome == "programa" and pid and executavel(pid, self.proc).startswith(TEMPORARIAS):
                 return
             self.marcar(nome, achado, EVENTO_DURA)
             return

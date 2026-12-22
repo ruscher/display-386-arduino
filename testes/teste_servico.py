@@ -121,6 +121,9 @@ def liga():
     return p
 
 
+EM_USO = ("temperatura", "cpu")      # em uso, os dois se revezam
+
+
 def desliga(p):
     p.terminate()
     confere("serviço encerra limpo", p.wait(10) == 0)
@@ -138,7 +141,8 @@ try:
     srv = liga()
     confere("primeira vez: Hello", espera(lambda: estado()["estado"] == "hello", 3), estado())
     confere("depois, carregando", espera(lambda: estado()["estado"] == "carregando", 6), estado())
-    confere("em uso, mostra a temperatura", espera(lambda: estado()["estado"] == "temperatura", 8), estado())
+    confere("em uso, mostra a temperatura", espera(lambda: estado()["estado"] in EM_USO, 8), estado())
+    confere("...e o uso do processador, revezando", espera(lambda: estado()["estado"] == "cpu", 16) and espera(lambda: estado()["estado"] == "temperatura", 16), estado())
     confere("a temperatura é plausível", 10 < estado()["temperatura"] < 110, estado()["temperatura"])
 
     # segurança da página
@@ -174,7 +178,7 @@ try:
     api(acao="cal_numero", valor=123); time.sleep(.6); v("medir"); time.sleep(.3); m = v("medir")["barrinhas_ma"]
     import animacoes as an
     confere("123 aparece certo", sum(1 << i for i, x in enumerate(m) if x > .05) == an.num(123)[0], m)
-    api(acao="cal_fim"); confere("volta a trabalhar", espera(lambda: estado()["estado"] == "temperatura" and estado()["config"]["calibrado"]))
+    api(acao="cal_fim"); confere("volta a trabalhar", espera(lambda: estado()["estado"] in EM_USO and estado()["config"]["calibrado"]))
 
     # comando upson
     u("progresso", "45"); confere("progresso manual", espera(lambda: estado()["progresso"] == 45))
@@ -220,7 +224,7 @@ try:
     u("parar"); time.sleep(6)
     confere("sucesso: código", u("rodar", "sh", "-c", "sleep 1").returncode == 0)
     confere("sucesso: Concluído com o Tema da Vitória", espera(lambda: estado()["estado"] == "concluido" and estado()["sensores"]["musica"] == "senna", 2), estado())
-    confere("sucesso: depois volta ao normal", espera(lambda: estado()["estado"] == "temperatura", 8), estado()); u("parar")
+    confere("sucesso: depois volta ao normal", espera(lambda: estado()["estado"] in EM_USO, 8), estado()); u("parar")
     u("progresso", "60"); time.sleep(.5); u("progresso", "100"); confere("progresso 100 comemora", espera(lambda: estado()["estado"] == "concluido" and estado()["progresso"] == 100, 1.2), estado())
     u("auto"); confere("...mesmo com 'upson auto' em seguida", espera(lambda: estado()["estado"] == "concluido" and estado()["progresso"] is None, 3), estado())
     confere("...e sem recomeçar a música", estado()["sensores"]["musica"] is None)
@@ -279,7 +283,7 @@ try:
     falhos(); os.environ["PATH"] = f"{falso}:{caminho}"; configura(10000, 0, saude="disco_alerta = 99"); srv = liga()
     v("reiniciar"); confere("a placa reinicia sozinha: o serviço percebe e repõe a imagem", espera(lambda: estado()["placa"] and estado()["placa"]["reinicios"] == 1, 12), estado()["placa"])
     confere("...e diz que houve um problema (A9)", espera(lambda: estado()["texto"] == "A9", 8), (estado()["estado"], estado()["diagnosticos"])); u("silenciar")
-    confere("silenciar tira o problema da tela", espera(lambda: estado()["estado"] == "temperatura", 2), estado())
+    confere("silenciar tira o problema da tela", espera(lambda: estado()["estado"] in EM_USO, 2), estado())
     u("testar", "F2"); confere("ensaio: código e bipes", espera(lambda: estado()["texto"] == "F2" and estado()["sensores"]["musica"] == "bipes", 2), estado())
     confere("ensaio: depois, o nome passa", espera(lambda: estado()["texto"] == "disco com defeito", 4), estado())
     u("progresso", "40"); time.sleep(.5); confere("um problema fica na frente do progresso", estado()["estado"] == "alerta", estado())
@@ -299,9 +303,12 @@ try:
     # desligando o computador (um systemctl de mentira diz que sim): passa Bye, apaga, e continua apagado
     falso = T / "falso"; falso.mkdir(); (falso / "systemctl").write_text("#!/bin/sh\necho stopping\n"); (falso / "systemctl").chmod(0o755)
     caminho = os.environ["PATH"]; os.environ["PATH"] = f"{falso}:{caminho}"; configura(10000, 0); srv = liga(); time.sleep(1)
-    desliga(srv); os.environ["PATH"] = caminho
+    # a medida começa antes: o serviço espera a música de encerramento (até 4 s) antes de sair
     def luz(seg): v("medir"); time.sleep(seg); return max(v("medir")["barrinhas_ma"])
-    confere("ao desligar, passa Bye", luz(3) > 0.5); time.sleep(2.5); confere("...e apaga", luz(1) < 0.01); time.sleep(15); confere("...e continua apagado", luz(1) < 0.01)
+    v("medir"); t0 = time.monotonic(); desliga(srv); esperou = time.monotonic() - t0; os.environ["PATH"] = caminho; time.sleep(1)
+    confere("ao desligar, passa Bye", max(v("medir")["barrinhas_ma"]) > 0.5)
+    confere("...e espera a música de encerramento", 2.5 < esperou < 6, esperou)
+    time.sleep(4); confere("...e apaga", luz(1) < 0.01); time.sleep(15); confere("...e continua apagado", luz(1) < 0.01)
 
     # ocioso, sono e calor
     configura(0, 0); srv = liga(); confere("ocioso: show de animações", espera(lambda: estado()["estado"] == "ocioso"), estado())
@@ -417,6 +424,57 @@ try:
     # desligar: Bye, e mais nada depois
     Falso.pedidos.clear(); c.despedir(); c._envia(upsond.Tela("ocioso")); c.despedir(); confere("ao desligar, só o Bye", Falso.pedidos == [f"F {an.NOMES.index('bye')}"], Falso.pedidos)
     c.acordar(); confere("ao voltar da suspensão, Hello", c.fila[0][0].estado == "hello"); c.enviado = None; c._envia(c._da_fila()); confere("...e volta a falar", Falso.pedidos[-1] == "A hello", Falso.pedidos)
+    # 1.4.0: música de abertura ao entrar e de encerramento ao desligar (na suspensão, não)
+    bye, abre, fecha = f"F {an.NOMES.index('bye')}", *(f"S {c.musicas.index(c.eventos[k])}" for k in ("ligar", "desligar"))
+    c.acordar(False); Falso.pedidos.clear(); c.fila = []; c.saudar(entrou=True)
+    confere("ao entrar: Hello com a música de abertura", abre in Falso.pedidos and c.fila[0][0].estado == "hello", Falso.pedidos)
+    Falso.pedidos.clear(); c.fila = []; c.saudar(); confere("ao voltar da suspensão: Hello sem música", not any(x.startswith("S ") for x in Falso.pedidos), Falso.pedidos)
+    antes, upsond.DESPEDIDA_MAX = upsond.DESPEDIDA_MAX, 0.3
+    Falso.pedidos.clear(); t0 = time.monotonic(); c.despedir(desligando=True); durou = time.monotonic() - t0
+    confere("ao desligar: Bye, a música de encerramento, e o desligamento espera por ela", Falso.pedidos == [bye, fecha] and durou >= 0.3, (Falso.pedidos, durou))
+    c.acordar(False); Falso.pedidos.clear(); c.despedir(); confere("ao suspender: só o Bye", Falso.pedidos == [bye], Falso.pedidos)
+    Falso.musicas_id = (c.musicas_id + 1) % 65536; c.acordar(False); Falso.pedidos.clear(); c.despedir(desligando=True)
+    confere("músicas gravadas diferentes: Bye sem música", Falso.pedidos == [bye], Falso.pedidos)
+    Falso.musicas_id, upsond.DESPEDIDA_MAX = None, antes; c.acordar(False); c.fila = []
+    # e-mail novo: envelope, "E-MAIL" e a música; vários seguidos, uma festa só; num filme, sem música
+    class Fila_:
+        def __init__(self, *t): self.t = list(t)
+        def ler(self): t, self.t = self.t, []; return t
+    carta, pilha = f"S {c.musicas.index('carta')}", f"S {c.musicas.index('bateria')}"
+    c.usb = c.rede = c.bateria = None; c.hora = time.localtime().tm_hour
+    def chega_email(atividade=None):
+        c.atividade, c.dormindo, c.fila, c.auto, c.manual = atividade, False, [], None, None
+        c.avisos = Fila_("email"); Falso.pedidos.clear(); c._acontecimentos()
+        return [t.anim for t, _ in c.fila], carta in Falso.pedidos
+    c.email_de_novo = 0; confere("e-mail novo: envelope com E-MAIL e a música", chega_email() == (["email"], True), (c.fila, Falso.pedidos))
+    confere("outro e-mail logo em seguida: nada de novo", chega_email() == ([], False), (c.fila, Falso.pedidos))
+    c.email_de_novo = 0; confere("e-mail no meio de um filme: sem música", chega_email("filme")[1] is False, Falso.pedidos)
+    c.email_de_novo, c.avisou = 0, -1e9; c.cfg["detectar"]["email"] = False
+    confere("email = false: vira uma notificação comum, sem música", chega_email() == (["mensagem"], False), (c.fila, Falso.pedidos))
+    c.cfg["detectar"]["email"], c.avisos, c.atividade = True, None, None
+    # bateria fraca: a pilha esvaziando, a porcentagem e a música, até num filme
+    c.fila, c.atividade = [], "filme"; c.bateria = Fila_(); c.bateria.ler = lambda: ("fraca", 14); Falso.pedidos.clear(); c._acontecimentos()
+    confere("bateria fraca: a pilha, a % e a música, mesmo num filme",
+            [(t.anim, t.numero) for t, _ in c.fila] == [("bateria", None), (None, 14)] and pilha in Falso.pedidos, (c.fila, Falso.pedidos))
+    c.bateria, c.fila, c.atividade = None, [], None
+    # em uso: a temperatura e o uso do processador se revezam
+    class CpuFalsa:
+        uso = 37
+    cpu_de_verdade, c.cpu, c.temp, c.auto, c.manual, t.quente = c.cpu, CpuFalsa(), 50, None, None, False
+    def reveza():
+        vistos = {}
+        for s_ in range(15):
+            upsond.time = type("T", (), {"monotonic": staticmethod(lambda s_=s_: 1.5e6 + s_), "time": time.time})
+            x = c._decide(0); vistos[x.estado] = vistos.get(x.estado, 0) + 1
+        upsond.time = time
+        return vistos
+    confere("em uso: 10 s de temperatura e 5 s de CPU", reveza() == {"temperatura": 10, "cpu": 5}, reveza())
+    c.cfg["temperatura"]["mostrar_cpu"] = False; confere("mostrar_cpu = false: só a temperatura", reveza() == {"temperatura": 15}, reveza())
+    c.cfg["temperatura"]["mostrar_cpu"], c.temp = True, None; confere("sem sensor de temperatura: só a CPU", reveza() == {"cpu": 15}, reveza())
+    Falso.pedidos.clear(); c.enviado = None; c._envia(upsond.Tela("cpu", 37))
+    confere("a CPU vai como um número com o CPU na abertura", Falso.pedidos[-1] == f"P 37 {an.NOMES.index('cpu')}", Falso.pedidos)
+    c.acao({"acao": "estado", "nome": "cpu"}); confere("upson cpu: o número ao vivo", c._decide(0) == upsond.Tela("cpu", 37), c._decide(0))
+    c.automatico(); c.cpu, c.temp = cpu_de_verdade, 80
     confere("alerta padrão em 80 °C", cfg["temperatura"]["alerta"] == 80)
     (T / "negativo.toml").write_text("dormir_minutos = -5\nocioso_minutos = 1.5\n[diagnostico]\nrepetir_minutos = -1\n")
     neg = upsond.ler_config(T / "negativo.toml")      # -5 deixava o display sempre dormindo

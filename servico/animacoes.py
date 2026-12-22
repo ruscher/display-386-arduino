@@ -295,6 +295,14 @@ ANIMACOES = {
               + [num(n, 60) for n in (80, 90, 100, 110, 120, 133)] + [num(133, 900), NADA]),
     "historia": (SUAVE, [f for n in (16, 25, 33, 40, 50, 66, 75, 90, 100, 120, 133, 150, 166, 180, 199)
                          for f in (num(n, 480), q(ms=60))]),
+    # ---- novas no firmware 4.7 (no fim: as de antes não mudam de número)
+    # uso do processador: "CPU" passa e o firmware põe a porcentagem em seguida, como nos "°C" da temperatura
+    "cpu": (SUAVE, letreiro("CPU", 260)[:-1]),
+    # e-mail novo: o envelope chega, "E-MAIL" passa e ele fica aberto um instante
+    "email": (SECO, [CARTA, CARTA_ABA] * 2 + letreiro("E-MAIL", 280) + [(CARTA_ABA[0], 700), q(ms=120)]),
+    # bateria fraca: a pilha (as duas casas) esvazia e pisca vazia; o serviço mostra a porcentagem depois
+    "bateria": (SUAVE, letreiro("bAtErIA", 300) + [q("adefg", "abcdg", ms=420), q("adefg", "abcd", ms=420), q("adef", "abcd", ms=420)]
+                + [q(ms=200), q("adef", "abcd", ms=300)] * 3 + [q(ms=200)]),
 }
 
 # show de quando o display está ocioso: (animação, repetições). Todas passam antes de alguma repetir.

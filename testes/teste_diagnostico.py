@@ -52,6 +52,13 @@ for prog in ("gfxtest", "glxtest", "vulkantest"):      # sondas do Firefox: fech
     s = nova(); s.linha_do_nucleo(f"{prog}[77]: segfault at 0 ip 1 sp 2 error 4 in libGL.so"); confere(f"kernel: sonda {prog} não conta", not s.lista(), s.lista())
 s = nova(ignorar_programas=["wlmaker_test"]); s.linha_do_nucleo("Process 9 (wlmaker_test) of user 1000 dumped core."); s.linha_do_nucleo("Process 10 (gimp) of user 1000 dumped core.")
 confere("ignorar_programas: só o programa da lista fica de fora", [x["detalhe"] for x in s.lista()] == ["gimp"], s.lista())
+# programa de teste compilado numa pasta temporária: quebrar faz parte do trabalho, não é problema do computador
+(T / "proc/4242").mkdir(parents=True, exist_ok=True); (T / "proc/4242/exe").symlink_to("/tmp/obra/build/tests/wlmaker_test")
+(T / "proc/4343").mkdir(parents=True, exist_ok=True); (T / "proc/4343/exe").symlink_to("/usr/bin/yad")
+s = nova(); s.linha_do_nucleo("traps: wlmaker_test[4242] segfault at 0 ip 0 sp 0 error 4 in wlmaker_test[1000+2000]")
+s.linha_do_nucleo("Process 4343 (yad) of user 1000 dumped core.")
+confere("programa rodando de /tmp não conta; o de /usr/bin, sim", [x["detalhe"] for x in s.lista()] == ["yad"], s.lista())
+confere("executável de um processo que já sumiu e não está no registro: não se sabe", d.executavel(999999999, T / "proc") == "")
 
 # ---- memória: três leituras ruins seguidas, e só passa quando melhora de verdade
 s = nova(); memoria(500, 900); s.verificar(); confere("memória boa", "memoria" not in nomes(s))
