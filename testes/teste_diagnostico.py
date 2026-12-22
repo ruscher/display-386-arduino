@@ -22,7 +22,7 @@ AJUSTES = {"repetir_minutos": 30, "critica": 90, "disco_alerta": 90, "ignorar_se
 tmp = tempfile.TemporaryDirectory(); T = Path(tmp.name)
 def escreve(caminho, texto): c = T / caminho; c.parent.mkdir(parents=True, exist_ok=True); c.write_text(str(texto))
 def memoria(livre, troca): escreve("proc/meminfo", f"MemTotal: 1000 kB\nMemAvailable: {livre} kB\nSwapTotal: 1000 kB\nSwapFree: {troca} kB\nHugePages_Total: 0\n")
-def nova(**a): return d.Saude({**AJUSTES, **a}, escutar=False, proc=T / "proc", hwmon=T / "hwmon", cpu=T / "cpu", blocos=T / "blocos")
+def nova(espera_registro=0, **a): return d.Saude({**AJUSTES, **a}, escutar=False, proc=T / "proc", hwmon=T / "hwmon", cpu=T / "cpu", blocos=T / "blocos", espera_registro=espera_registro)
 nomes = lambda s: {x["nome"] for x in s.lista()}
 
 # ---- códigos: únicos, contáveis, e todos cabem no display e no Arduino
@@ -91,6 +91,30 @@ s = nova(); s.registro_do_nucleo(json.dumps({"MESSAGE": list("Process 6464 (yad)
 confere("JSON: mensagem e caminho em bytes são lidos", [x["detalhe"] for x in s.lista()] == ["yad"], s.lista())
 s = nova(); [s.registro_do_nucleo(x) for x in ("", "não é json", "[1, 2]", '{"MESSAGE": 5}', '{"__REALTIME_TIMESTAMP": "x", "MESSAGE": "a"}')]
 confere("JSON: registro estranho é ignorado sem quebrar", s.lista() == [], s.lista())
+# ao vivo: a mensagem do núcleo chega antes do registro do coredump, e o processo já sumiu; espera o registro
+s = nova(espera_registro=0.4); s.registro_do_nucleo(registro("obra2[7171]: segfault at 0 ip 0 sp 0 error 4 in obra2[1000+2000]"))
+confere("ao vivo: sem saber de onde era, ainda não conta", s.lista() == [], s.lista())
+s.registro_do_nucleo(registro("Process 7171 (obra2) of user 1000 dumped core.", COREDUMP_EXE="/tmp/obra/obra2")); time.sleep(0.7)
+confere("ao vivo: o registro chegou e era de /tmp: não conta, nem depois", s.lista() == [], s.lista())
+s.registro_do_nucleo(registro("gimp[7272]: segfault at 0 ip 0 sp 0 error 4 in libgimp.so[1000+2000]"))
+s.registro_do_nucleo(registro("Process 7272 (gimp) of user 1000 dumped core.", COREDUMP_EXE="/usr/bin/gimp"))
+confere("ao vivo: o registro chegou e era de /usr/bin: conta na hora", [x["detalhe"] for x in s.lista()] == ["gimp"], s.lista())
+n = len(s.historico); time.sleep(0.7)
+confere("...e quem esperava não conta de novo", len(s.historico) == n, list(s.historico)[n:])
+s = nova(espera_registro=0.4); s.registro_do_nucleo(registro("editor2[7373]: segfault at 0 ip 0 sp 0 error 4 in editor2[1000+2000]"))
+s.registro_do_nucleo(registro("editor2[7373]: segfault at 1 ip 1 sp 1 error 4 in editor2[1000+2000]"))
+time.sleep(0.7)
+confere("ao vivo: sem registro nenhum, conta depois da espera, uma vez só", [x["detalhe"] for x in s.lista()] == ["editor2"] and s.pendentes == {}, s.lista())
+s = nova(espera_registro=0.4); s.registro_do_nucleo(registro("editor3[7575]: segfault at 0 ip 0 sp 0 error 4 in editor3[1000+2000]"))
+s.registro_do_nucleo(registro("Process 7676 (editor3) of user 1000 dumped core.", COREDUMP_EXE="/tmp/obra/editor3")); time.sleep(0.7)
+confere("ao vivo: o registro de outro travamento do mesmo programa, em /tmp, não cala este", [x["detalhe"] for x in s.lista()] == ["editor3"], s.lista())
+CONSULTAS.clear(); REGISTRO[("7474", "atrasado")] = '{"COREDUMP_EXE": "/tmp/x/atrasado"}'
+s = nova(espera_registro=0.4); REGISTRO_ = REGISTRO.pop(("7474", "atrasado"))
+s.registro_do_nucleo(registro("atrasado[7474]: segfault at 0 ip 0 sp 0 error 4 in atrasado[1000+2000]")); REGISTRO[("7474", "atrasado")] = REGISTRO_; time.sleep(0.7)
+confere("ao vivo: o registro só aparece na segunda consulta, e era de /tmp: não conta", s.lista() == [] and len(CONSULTAS) == 2, (s.lista(), CONSULTAS))
+confere("sem o systemd-coredump, não espera", not d.coredump_ativo(T / "nao-existe") and nova(espera_registro=None).espera_registro in (0.0, 5.0))
+(T / "core_pattern").write_text("|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h\n")
+confere("com o systemd-coredump, espera", d.coredump_ativo(T / "core_pattern"))
 # a janela da consulta parte da hora do travamento
 import subprocess as sp
 class Rodou:

@@ -86,6 +86,14 @@ SONDAS = {"gfxtest", "glxtest", "vaapitest", "vulkantest"}
 TEMPORARIAS = ("/tmp/", "/var/tmp/", "/dev/shm/")
 
 
+def coredump_ativo(padrao="/proc/sys/kernel/core_pattern"):
+    """O systemd-coredump recebe os travamentos? Então cada um ganha um registro com o caminho do programa."""
+    try:
+        return "systemd-coredump" in Path(padrao).read_text()
+    except OSError:
+        return False
+
+
 def texto_do_registro(valor):
     """Um campo do journal em JSON: o que não é UTF-8 vem como lista de bytes."""
     if isinstance(valor, list):
@@ -128,8 +136,13 @@ class Saude:
     PASTAS = ("/", "/home", "/var", "/boot")
 
     def __init__(self, ajustes, rodando=lambda: True, ao_entrar=False, escutar=True,
-                 proc="/proc", hwmon="/sys/class/hwmon", cpu="/sys/devices/system/cpu", blocos="/sys/class/block"):
+                 proc="/proc", hwmon="/sys/class/hwmon", cpu="/sys/devices/system/cpu", blocos="/sys/class/block",
+                 espera_registro=None):
         self.a = ajustes
+        # ao vivo, a mensagem do núcleo chega cerca de 1 s antes do registro do coredump, que diz de onde o programa
+        # rodava; se o processo já sumiu, espera esse registro um pouco antes de decidir
+        self.espera_registro = (5.0 if coredump_ativo() else 0.0) if espera_registro is None else espera_registro
+        self.pendentes, self.trava_pendentes = {}, threading.Lock()      # pid -> (nome, quando)
         self.proc, self.hwmon, self.cpu, self.blocos = Path(proc), Path(hwmon), Path(cpu), Path(blocos)
         self.trava = threading.Lock()
         self.verificando = threading.Lock()      # o painel pode pedir uma verificação enquanto a thread faz a dela
@@ -333,10 +346,33 @@ class Saude:
             if nome == "programa" and achado.strip() in SONDAS | set(self.a.get("ignorar_programas", ())):
                 return
             pid = grupos.get("pid") or grupos.get("pid2")
-            if nome == "programa" and pid and (exe or executavel(pid, achado, self.proc, quando)).startswith(TEMPORARIAS):
-                return
+            if nome == "programa" and pid:
+                caminho = exe or executavel(pid, achado, self.proc, quando)
+                with self.trava_pendentes:
+                    if not caminho and self.espera_registro:
+                        if pid not in self.pendentes:      # outra linha do mesmo travamento não espera de novo
+                            self.pendentes[pid] = (achado.strip(), quando)
+                            t = threading.Timer(self.espera_registro, self._decide_depois, (pid,))
+                            t.daemon = True
+                            t.start()
+                        return
+                    # o registro deste travamento chegou: decide aqui, e a espera por ele não decide de novo
+                    # (só o mesmo número: outro travamento do mesmo programa continua esperando o seu)
+                    self.pendentes.pop(pid, None)
+                if caminho.startswith(TEMPORARIAS):
+                    return
             self.marcar(nome, achado, EVENTO_DURA)
             return
+
+    def _decide_depois(self, pid):
+        """O registro do coredump não chegou a tempo: pergunta mais uma vez e, sem resposta, conta o travamento."""
+        with self.trava_pendentes:
+            espera = self.pendentes.pop(pid, None)
+        if espera is None:
+            return                             # o registro já decidiu
+        achado, quando = espera
+        if not executavel(pid, achado, self.proc, quando).startswith(TEMPORARIAS):
+            self.marcar("programa", achado, EVENTO_DURA)
 
     def _disco_fixo(self, nome):
         bloco = self.blocos / nome

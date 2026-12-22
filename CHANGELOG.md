@@ -2,6 +2,18 @@
 
 As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X para mudanças que pedem montar ou configurar de novo. O programa do Arduino (firmware) tem numeração própria. Quando o serviço passa a pedir um firmware mais novo, `upson gravar` grava o que veio junto.
 
+## 1.4.2 (22/12/2026)
+
+Só correções; o firmware continua o 4.7 (não precisa de `upson gravar`). Achadas numa revisão independente do código da 1.4 e no registro do serviço.
+
+- **Os testes do projeto não acusam mais A2 no seu display.** Eles abrem janelas de erro de verdade na sua sessão, e o serviço que estava rodando tocava os bipes do A2 a cada rodada (21 vezes em dois dias). Agora essas janelas levam "[teste do upson188]" no título, e o serviço de verdade não as conta.
+- **A3 de teste em `/tmp` também ao vivo:** a mensagem do sistema chega cerca de 1 segundo antes do registro que diz de onde o programa rodava. Se o programa já tinha fechado, o A3 saía assim mesmo. Agora o diagnóstico espera esse registro por até 5 segundos antes de decidir.
+- **Uso da CPU acima de 100%:** o contador de espera do disco do Linux pode voltar para trás, e o número passava de 100. O Arduino recusava, e o display ficava parado na tela anterior até o número baixar.
+- **E-mail:** os lembretes da agenda do Evolution e as mensagens de apps de chat com "web" no nome (WebCord) não contam mais como e-mail novo.
+- `upson cpu` com o detector do processador desligado mostrava a temperatura; agora mostra a animação da CPU.
+- Uma música de aviso (e-mail, bateria) não passa mais por cima da de encerramento, nem no mesmo instante do "bYE".
+- README: o print do "Turbo e música" com as 11 músicas, e o que não conta como A2 e A3.
+
 ## 1.4.1 (22/12/2026)
 
 Só correções; o firmware continua o 4.7 (não precisa de `upson gravar`).

@@ -19,6 +19,7 @@ import arduino_virtual
 
 RAIZ, PORTA = Path(__file__).resolve().parent.parent, 8199
 os.environ.pop("NO_AT_BRIDGE", None)
+os.environ["UPSON_VE_TESTES"] = "1"     # o serviço testado vê as janelas marcadas; o da sua sessão, não
 # o config.toml e o musicas.txt são os da cópia de teste, nunca os do usuário (~/.config/upson188)
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="upson-sem-config-")
 falhas = total = 0
@@ -250,7 +251,7 @@ try:
         print("pulei  as janelas de verdade: a tela está bloqueada")
     else:
         # janela de erro
-        z = subprocess.Popen(["zenity", "--error", "--text=Falha de teste"], stderr=open(T / "zenity.log", "w"))
+        z = subprocess.Popen(["zenity", "--error", "--title=Erro [teste do upson188]", "--text=Falha de teste"], stderr=open(T / "zenity.log", "w"))
         confere("janela de erro", espera(lambda: estado()["estado"] == "erro", 20), (z.poll(), (T / "zenity.log").read_text(), (T / "log").read_text()[-600:])); z.kill(); z.wait(); time.sleep(4)
 
         # barra de progresso em uma janela de verdade
@@ -487,6 +488,10 @@ try:
     Falso.pedidos.clear(); c.enviado = None; c._envia(upsond.Tela("cpu", 37))
     confere("a CPU vai como um número com o CPU na abertura", Falso.pedidos[-1] == f"P 37 {an.NOMES.index('cpu')}", Falso.pedidos)
     c.acao({"acao": "estado", "nome": "cpu"}); confere("upson cpu: o número ao vivo", c._decide(0) == upsond.Tela("cpu", 37), c._decide(0))
+    guarda, c.cpu, c.temp = c.cpu, None, 55
+    c.acao({"acao": "estado", "nome": "cpu"}); x = c._decide(0)
+    confere("upson cpu sem o detector do processador: a animação, não a temperatura", x.estado == "cpu" and x.anim == "cpu" and x.progresso is None, x)
+    c.cpu, c.temp = guarda, None
     c.automatico(); c.cpu, c.temp = cpu_de_verdade, 80
     confere("alerta padrão em 80 °C", cfg["temperatura"]["alerta"] == 80)
     (T / "negativo.toml").write_text("dormir_minutos = -5\nocioso_minutos = 1.5\n[diagnostico]\nrepetir_minutos = -1\n")
