@@ -106,7 +106,7 @@ v("fios 1")
 def configura(ocioso, dormir, alerta=0, musica=False, saude='ignorar_servicos = ["nmb"]\nautoteste = false\ndisco_alerta = 99', outros=""):
     (T / "config.toml").write_text(f'porta = "{v.porta}"\nporta_http = {PORTA}\nocioso_minutos = {ocioso}\ndormir_minutos = {dormir}\n'
                                    f"[temperatura]\nalerta = {alerta}\n[detectar]\nprogramas = false\nprocessador = false\njanela_nova = false\ntela_bloqueada = false\nmicrofone = false\nusb = false\nrede = false\nhora_cheia = false\n"
-                                   f"notificacoes = false\nmusica = {str(musica).lower()}\npastas_de_download = ['{T / 'baixados'}']\n{outros}\n[diagnostico]\n{saude}\n")
+                                   f"notificacoes = false\nemail = false\nbateria = false\nmusica = {str(musica).lower()}\npastas_de_download = ['{T / 'baixados'}']\n{outros}\n[diagnostico]\n{saude}\n")
 
 
 def liga():

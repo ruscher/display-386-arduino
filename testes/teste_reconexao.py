@@ -65,6 +65,10 @@ try:
     del d._aperta_reset; base = d.conexoes
     # o som não espera nem insiste
     PERDER[:] = ["perde"]; n = d.perdidas; assert d.comando("Y 1 1 0", repetir=False) is None and d.perdidas == n and d.conectado
+    # ...nem quando a placa reinicia bem na hora: a música de encerramento não pode ir duas vezes
+    recebidos.clear(); PERDER[:] = ["reinicia"]; r = d.reinicios
+    assert d.comando("S 3", repetir=False) is None and recebidos == ["S 3"] and d.reinicios == r + 1, (recebidos, msgs)
+    base = d.conexoes
     # travada de vez: tenta, reinicia e, sem resultado, solta a porta
     PERDER[:] = ["trava"]; t0 = time.time(); assert d.comando("N 16") is None and not d.conectado and time.time() - t0 < 12, msgs
     travada.clear(); time.sleep(3.1); assert d.comando("N 17") == "OK" and d.conexoes == base + 1, msgs

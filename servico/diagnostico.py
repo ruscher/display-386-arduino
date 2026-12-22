@@ -86,22 +86,27 @@ SONDAS = {"gfxtest", "glxtest", "vaapitest", "vulkantest"}
 TEMPORARIAS = ("/tmp/", "/var/tmp/", "/dev/shm/")
 
 
+def registro_do_travamento(pid, nome):
+    """O último travamento deste número e nome, guardado pelo systemd-coredump, em JSON (os testes trocam esta função)."""
+    filtro = [f"COREDUMP_PID={pid}"] + [f"COREDUMP_COMM={nome}"] * bool(nome)
+    return subprocess.run(["journalctl", "-b", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", *filtro],
+                          capture_output=True, text=True, timeout=3).stdout
+
+
 def executavel(pid, nome="", proc="/proc"):
     """O caminho do programa que travou: pelo /proc enquanto o núcleo ainda guarda o processo, ou pelo registro do
     systemd-coredump. O nome confere que é o mesmo processo (ao entrar, relemos 10 minutos de mensagens, e o número
     pode já ser de outro). "" se não der para saber."""
     nome = nome.strip()[:15]                   # o núcleo guarda só 15 letras do nome
-    try:
-        if not nome or Path(f"{proc}/{pid}/comm").read_text().strip() == nome:
+    try:                                       # o nome pode vir cortado no meio de uma letra acentuada
+        if not nome or Path(f"{proc}/{pid}/comm").read_text(errors="replace").strip() == nome:
             return os.readlink(f"{proc}/{pid}/exe").removesuffix(" (deleted)")
     except OSError:
         pass
-    filtro = [f"COREDUMP_PID={pid}"] + [f"COREDUMP_COMM={nome}"] * bool(nome)
     try:
-        r = subprocess.run(["journalctl", "-b", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", *filtro],
-                           capture_output=True, text=True, timeout=3)
-        exe = json.loads(r.stdout.splitlines()[-1]).get("COREDUMP_EXE", "") if r.stdout.strip() else ""
-    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        saida = registro_do_travamento(pid, nome)
+        exe = json.loads(saida.splitlines()[-1]).get("COREDUMP_EXE", "") if saida.strip() else ""
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError, AttributeError):
         return ""
     if isinstance(exe, list):                  # o journal manda em bytes o que não é UTF-8
         exe = bytes(exe).decode(errors="replace")

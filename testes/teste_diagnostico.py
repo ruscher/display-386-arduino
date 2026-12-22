@@ -7,6 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "servico"))
 import animacoes as an
 import diagnostico as d
+REGISTRO = {}       # (pid, nome) -> a saída do journalctl; nada aqui depende dos travamentos deste computador
+d.registro_do_travamento = lambda pid, nome: REGISTRO.get((str(pid), nome), "")
 
 falhas = total = 0
 def confere(nome, cond, info=""):
@@ -61,6 +63,18 @@ confere("programa rodando de /tmp não conta", s.lista() == [], s.lista())
 s.linha_do_nucleo("Process 4343 (yad) of user 1000 dumped core.")
 confere("...o de /usr/bin, sim", [x["detalhe"] for x in s.lista()] == ["yad"], s.lista())
 confere("executável de um processo que já sumiu e não está no registro: não se sabe", d.executavel(999999999, "x", T / "proc") == "")
+# o processo já sumiu: vale o registro do systemd-coredump (falso aqui, para não depender deste computador)
+REGISTRO.update({("5151", "bancada"): '{"COREDUMP_EXE": "/tmp/obra/bancada"}',
+                 ("5252", "editor"): '{"COREDUMP_EXE": "/usr/bin/editor"}',
+                 ("5353", "nome"): '{"COREDUMP_EXE": [47, 116, 109, 112, 47, 110, 255]}'})
+s = nova(); s.linha_do_nucleo("bancada[5151]: segfault at 0 ip 0 sp 0 error 4 in bancada[1000+2000]")
+confere("registro: travou de /tmp e já sumiu, não conta", s.lista() == [], s.lista())
+s.linha_do_nucleo("Process 5252 (editor) of user 1000 dumped core.")
+confere("registro: travou de /usr/bin e já sumiu, conta", [x["detalhe"] for x in s.lista()] == ["editor"], s.lista())
+confere("registro: caminho que não é UTF-8 vem em bytes e é lido", d.executavel(5353, "nome", T / "proc").startswith("/tmp/"))
+(T / "proc/5454").mkdir(parents=True, exist_ok=True); (T / "proc/5454/exe").symlink_to("/tmp/obra/x")
+(T / "proc/5454/comm").write_bytes("abcdefghijklmn".encode() + "é".encode()[:1] + b"\n")
+confere("nome cortado no meio de uma letra acentuada não derruba a leitura", d.executavel(5454, "abcdefghijklmné", T / "proc") == "")
 # relendo as mensagens ao entrar: o número do gimp que travou já é de um teste em /tmp; o nome não bate, então conta
 (T / "proc/4545").mkdir(parents=True, exist_ok=True); (T / "proc/4545/exe").symlink_to("/tmp/obra/teste"); (T / "proc/4545/comm").write_text("teste\n")
 s = nova(); s.linha_do_nucleo("gimp[4545]: segfault at 0 ip 0 sp 0 error 4 in libgimp.so[1000+2000]")
