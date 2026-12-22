@@ -124,6 +124,7 @@ for a, esp, como in ((aviso("Ana Souza", "Reunião amanhã", app="Thunderbird"),
                     (aviso("Ana Souza", "Proposta", desktop_entry="org.gnome.Geary"), "email", "desktop-entry do Geary"),
                     (aviso("Novo e-mail", "Ana: proposta", app="Firefox"), "email", "Gmail no navegador"),
                     (aviso("Ana", "tudo bem?", app="Telegram"), "mensagem", "conversa não é e-mail"),
+                    (aviso("Ana", "manda por e-mail", app="Telegram"), "mensagem", "falar de e-mail numa conversa não é e-mail"),
                     (aviso("Erro ao enviar", "sem conexão", app="Thunderbird"), "erro", "erro do Thunderbird é erro")):
     confere(f"aviso -> {esp} ({como})", S.Avisos.tipo(a) == esp, S.Avisos.tipo(a))
 # bateria do notebook: avisa uma vez em cada limite, só descarregando; a do mouse sem fio não conta

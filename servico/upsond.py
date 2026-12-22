@@ -191,7 +191,7 @@ class Cerebro:
             self.musicas, self.musicas_id = [], None
         self.avisou_musicas = None  # a identidade da placa sobre a qual já avisamos
         self.modem_de_novo = self.email_de_novo = 0.0
-        self.duracoes = {n: sum(ms for _, ms in v) / 1000 for n, v in lidas.items()} if self.musicas else {}
+        self.duracoes = {**musicas.DURACAO_EFEITOS, **{n: sum(ms for _, ms in v) / 1000 for n, v in lidas.items()}} if self.musicas else {}
         self._monta_detectores()
         self.desempenho = Desempenho(cfg["turbo"], avisar, lambda: self.rodando) if cfg["turbo"]["desempenho"] else None
         self.proximo_turbo = 0.0
@@ -215,7 +215,7 @@ class Cerebro:
         vivo = lambda: self.rodando
         self.som = sinais.Som(vivo) if d["musica"] or d["filmes"] or d["microfone"] or d["volume"] else None
         self.dancando = sinais.Barras(self._altura_das_barras, vivo) if d["musica"] else None
-        self.avisos = sinais.Avisos(vivo) if d["notificacoes"] or d["janela_de_erro"] else None
+        self.avisos = sinais.Avisos(vivo) if d["notificacoes"] or d["janela_de_erro"] or d["email"] else None
         self.usb = sinais.Usb() if d["usb"] else None
         self.rede = sinais.Rede() if d["rede"] else None
 
@@ -533,16 +533,17 @@ class Cerebro:
     def despedir(self, desligando=False):
         """Manda o "Bye" e não fala mais com o display. O Arduino passa o letreiro sozinho, mesmo com o computador já parando.
         Desligando ou reiniciando, toca a música de encerramento e segura o desligamento até ela acabar (no máximo 4 s)."""
-        espera = 0.0
+        ate = time.monotonic()
         with self.envio:
             if not self.despedida:
                 self.despedida = True
                 self.display.comando(f"F {animacoes.NOMES.index('bye')}")      # o F cala o speaker: a música vem depois
-                nome = self.eventos.get("desligar")
+                nome, inicio = self.eventos.get("desligar"), time.monotonic()
+                # sem repetir: no desligamento não dá tempo de chamar e reiniciar a placa; o prazo conta desde o envio
                 if desligando and nome in self.musicas and self.display.conectado and self.musicas_gravadas() is not False \
-                        and self.display.comando(f"S {self.musicas.index(nome)}") == "OK":
-                    espera = min(self.duracoes.get(nome, 0), DESPEDIDA_MAX)
-        time.sleep(espera)
+                        and self.display.comando(f"S {self.musicas.index(nome)}", repetir=False) == "OK":
+                    ate = inicio + min(self.duracoes.get(nome, DESPEDIDA_MAX), DESPEDIDA_MAX)
+        time.sleep(max(0.0, ate - time.monotonic()))
 
     def acordar(self, dormiu=True):
         with self.envio:
@@ -602,18 +603,20 @@ class Cerebro:
         if dorme:
             return Tela("dormindo")
         em_uso = parado is not None and parado < self.cfg["ocioso_minutos"] * 60
-        numeros = self._numeros(agora)
         if self.atividade:
+            # numa atividade, os números passam de vez em quando: uma vez a temperatura, na seguinte a CPU
+            numeros = self._numeros(agora // TEMPERATURA_A_CADA % 2 == 1)
             if numeros and self.atividade != "trancado" and agora % TEMPERATURA_A_CADA < TEMPERATURA_POR:
                 return numeros
             return Tela(self.atividade)
+        numeros = self._numeros(agora % (CICLO_TEMPERATURA + CICLO_CPU) >= CICLO_TEMPERATURA)
         return numeros if em_uso and numeros else Tela("ocioso")
 
-    def _numeros(self, agora):
-        """A temperatura e o uso do processador, um de cada vez (o que estiver ligado e tiver leitura), ou None."""
+    def _numeros(self, vez_da_cpu):
+        """A temperatura ou o uso do processador (o que estiver ligado e tiver leitura; a CPU na vez dela), ou None."""
         temperatura = self.temp is not None and self.cfg["temperatura"]["mostrar"]
         uso = self.cpu.uso if self.cpu and self.cfg["temperatura"]["mostrar_cpu"] else None
-        if uso is not None and (not temperatura or agora % (CICLO_TEMPERATURA + CICLO_CPU) >= CICLO_TEMPERATURA):
+        if uso is not None and (vez_da_cpu or not temperatura):
             return Tela("cpu", uso)
         return Tela("temperatura", self.temp) if temperatura else None
 

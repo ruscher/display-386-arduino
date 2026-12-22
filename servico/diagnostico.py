@@ -86,19 +86,26 @@ SONDAS = {"gfxtest", "glxtest", "vaapitest", "vulkantest"}
 TEMPORARIAS = ("/tmp/", "/var/tmp/", "/dev/shm/")
 
 
-def executavel(pid, proc="/proc"):
-    """O caminho do programa de um processo que acabou de travar: pelo /proc enquanto o núcleo ainda o guarda,
-    ou pelo registro do systemd-coredump. "" se não der para saber."""
+def executavel(pid, nome="", proc="/proc"):
+    """O caminho do programa que travou: pelo /proc enquanto o núcleo ainda guarda o processo, ou pelo registro do
+    systemd-coredump. O nome confere que é o mesmo processo (ao entrar, relemos 10 minutos de mensagens, e o número
+    pode já ser de outro). "" se não der para saber."""
+    nome = nome.strip()[:15]                   # o núcleo guarda só 15 letras do nome
     try:
-        return os.readlink(f"{proc}/{pid}/exe").removesuffix(" (deleted)")
+        if not nome or Path(f"{proc}/{pid}/comm").read_text().strip() == nome:
+            return os.readlink(f"{proc}/{pid}/exe").removesuffix(" (deleted)")
     except OSError:
         pass
+    filtro = [f"COREDUMP_PID={pid}"] + [f"COREDUMP_COMM={nome}"] * bool(nome)
     try:
-        r = subprocess.run(["journalctl", "-b", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", f"COREDUMP_PID={pid}"],
+        r = subprocess.run(["journalctl", "-b", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", *filtro],
                            capture_output=True, text=True, timeout=3)
-        return json.loads(r.stdout.splitlines()[-1]).get("COREDUMP_EXE", "") if r.stdout.strip() else ""
+        exe = json.loads(r.stdout.splitlines()[-1]).get("COREDUMP_EXE", "") if r.stdout.strip() else ""
     except (OSError, subprocess.SubprocessError, ValueError, IndexError):
         return ""
+    if isinstance(exe, list):                  # o journal manda em bytes o que não é UTF-8
+        exe = bytes(exe).decode(errors="replace")
+    return exe if isinstance(exe, str) else ""
 
 
 class Saude:
@@ -298,7 +305,7 @@ class Saude:
             if nome == "programa" and achado.strip() in SONDAS | set(self.a.get("ignorar_programas", ())):
                 return
             pid = grupos.get("pid") or grupos.get("pid2")
-            if nome == "programa" and pid and executavel(pid, self.proc).startswith(TEMPORARIAS):
+            if nome == "programa" and pid and executavel(pid, achado, self.proc).startswith(TEMPORARIAS):
                 return
             self.marcar(nome, achado, EVENTO_DURA)
             return

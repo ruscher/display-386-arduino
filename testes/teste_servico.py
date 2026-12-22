@@ -327,6 +327,7 @@ try:
         def comando(self, c, repetir=True): self.pedidos.append(c); return "OK"
         def animar(self, nome): return self.comando("A " + nome)
     cfg = upsond.ler_config(T / "nao-existe"); c = upsond.Cerebro(cfg, Falso()); c.temp, t = 80, c.termometro
+    c.bateria = None                   # a bateria deste computador (se for um notebook) não entra nos testes
     def passo(quente): t.quente = quente; c._toca_quente(); return len(Falso.pedidos)
     c.eventos.setdefault("cpu_quente", "thriller"); n = [passo(True), passo(True), passo(False), passo(True), passo(True)]; confere("esfriou e esquentou logo: não repete", n == [1] * 5, n)
     passo(False); c.quente_de_novo = 0; confere("passados os 10 minutos, toca de novo", passo(True) == 2, Falso.pedidos)
@@ -435,7 +436,9 @@ try:
     c.acordar(False); Falso.pedidos.clear(); c.despedir(); confere("ao suspender: só o Bye", Falso.pedidos == [bye], Falso.pedidos)
     Falso.musicas_id = (c.musicas_id + 1) % 65536; c.acordar(False); Falso.pedidos.clear(); c.despedir(desligando=True)
     confere("músicas gravadas diferentes: Bye sem música", Falso.pedidos == [bye], Falso.pedidos)
-    Falso.musicas_id, upsond.DESPEDIDA_MAX = None, antes; c.acordar(False); c.fila = []
+    Falso.musicas_id = None; c.eventos["desligar"] = "modem"; c.acordar(False); Falso.pedidos.clear(); t0 = time.monotonic(); c.despedir(desligando=True)
+    confere("o modem como música de desligar: também espera (até o limite)", Falso.pedidos[-1] == f"S {c.musicas.index('modem')}" and time.monotonic() - t0 >= 0.3, Falso.pedidos)
+    c.eventos["desligar"], upsond.DESPEDIDA_MAX = "encerramento", antes; c.acordar(False); c.fila = []
     # e-mail novo: envelope, "E-MAIL" e a música; vários seguidos, uma festa só; num filme, sem música
     class Fila_:
         def __init__(self, *t): self.t = list(t)
@@ -471,6 +474,11 @@ try:
     confere("em uso: 10 s de temperatura e 5 s de CPU", reveza() == {"temperatura": 10, "cpu": 5}, reveza())
     c.cfg["temperatura"]["mostrar_cpu"] = False; confere("mostrar_cpu = false: só a temperatura", reveza() == {"temperatura": 15}, reveza())
     c.cfg["temperatura"]["mostrar_cpu"], c.temp = True, None; confere("sem sensor de temperatura: só a CPU", reveza() == {"cpu": 15}, reveza())
+    c.temp, c.atividade, vistos = 50, "jogando", set()
+    for s_ in range(0, 90):
+        upsond.time = type("T", (), {"monotonic": staticmethod(lambda s_=s_: 45 * 40000 + s_), "time": time.time}); vistos.add(c._decide(0).estado)
+    upsond.time, c.atividade, c.temp = time, None, None
+    confere("num jogo: de vez em quando a temperatura, na vez seguinte a CPU", vistos == {"jogando", "temperatura", "cpu"}, vistos)
     Falso.pedidos.clear(); c.enviado = None; c._envia(upsond.Tela("cpu", 37))
     confere("a CPU vai como um número com o CPU na abertura", Falso.pedidos[-1] == f"P 37 {an.NOMES.index('cpu')}", Falso.pedidos)
     c.acao({"acao": "estado", "nome": "cpu"}); confere("upson cpu: o número ao vivo", c._decide(0) == upsond.Tela("cpu", 37), c._decide(0))

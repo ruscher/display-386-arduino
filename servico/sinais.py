@@ -196,6 +196,7 @@ class Avisos:
     CORREIO = re.compile(r"thunderbird|betterbird|evolution|geary|kmail|mailspring|claws|sylpheed|trojita|balsa|mailnag|"
                          r"gnome-?mail|\bmail\b", re.I)
     EMAIL = re.compile(r"\b(e-?mails?|gmail|outlook|hotmail|caixa de entrada|inbox|new mail|novo e-?mail)\b", re.I)
+    NAVEGADOR = re.compile(r"firefox|librewolf|waterfox|floorp|zen|chrom|brave|vivaldi|opera|edge|epiphany|falkon|web", re.I)
 
     def __init__(self, rodando=lambda: True):
         self.fila = queue.SimpleQueue()
@@ -221,7 +222,8 @@ class Avisos:
             return "erro"
         if cls.TERMINOU.search(texto) and cls.FIM.search(texto):
             return "concluido"
-        return "email" if cls.CORREIO.search(quem) or cls.EMAIL.search(texto) else "mensagem"
+        # pelo texto, só no navegador: no Telegram, "manda por e-mail" é conversa
+        return "email" if cls.CORREIO.search(quem) or cls.NAVEGADOR.search(quem) and cls.EMAIL.search(texto) else "mensagem"
 
     def _linha(self, linha):
         t = self.tipo(linha)

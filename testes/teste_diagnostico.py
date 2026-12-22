@@ -55,10 +55,16 @@ confere("ignorar_programas: só o programa da lista fica de fora", [x["detalhe"]
 # programa de teste compilado numa pasta temporária: quebrar faz parte do trabalho, não é problema do computador
 (T / "proc/4242").mkdir(parents=True, exist_ok=True); (T / "proc/4242/exe").symlink_to("/tmp/obra/build/tests/wlmaker_test")
 (T / "proc/4343").mkdir(parents=True, exist_ok=True); (T / "proc/4343/exe").symlink_to("/usr/bin/yad")
-s = nova(); s.linha_do_nucleo("traps: wlmaker_test[4242] segfault at 0 ip 0 sp 0 error 4 in wlmaker_test[1000+2000]")
+(T / "proc/4242/comm").write_text("wlmaker_test\n"); (T / "proc/4343/comm").write_text("yad\n")
+s = nova(); s.linha_do_nucleo("wlmaker_test[4242]: segfault at 0 ip 0 sp 0 error 4 in wlmaker_test[1000+2000]")
+confere("programa rodando de /tmp não conta", s.lista() == [], s.lista())
 s.linha_do_nucleo("Process 4343 (yad) of user 1000 dumped core.")
-confere("programa rodando de /tmp não conta; o de /usr/bin, sim", [x["detalhe"] for x in s.lista()] == ["yad"], s.lista())
-confere("executável de um processo que já sumiu e não está no registro: não se sabe", d.executavel(999999999, T / "proc") == "")
+confere("...o de /usr/bin, sim", [x["detalhe"] for x in s.lista()] == ["yad"], s.lista())
+confere("executável de um processo que já sumiu e não está no registro: não se sabe", d.executavel(999999999, "x", T / "proc") == "")
+# relendo as mensagens ao entrar: o número do gimp que travou já é de um teste em /tmp; o nome não bate, então conta
+(T / "proc/4545").mkdir(parents=True, exist_ok=True); (T / "proc/4545/exe").symlink_to("/tmp/obra/teste"); (T / "proc/4545/comm").write_text("teste\n")
+s = nova(); s.linha_do_nucleo("gimp[4545]: segfault at 0 ip 0 sp 0 error 4 in libgimp.so[1000+2000]")
+confere("número reaproveitado por outro processo: o travamento antigo conta", [x["detalhe"] for x in s.lista()] == ["gimp"], s.lista())
 
 # ---- memória: três leituras ruins seguidas, e só passa quando melhora de verdade
 s = nova(); memoria(500, 900); s.verificar(); confere("memória boa", "memoria" not in nomes(s))
