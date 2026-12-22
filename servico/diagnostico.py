@@ -356,10 +356,9 @@ class Saude:
                             t.daemon = True
                             t.start()
                         return
-                    # o registro chegou: decide aqui, e quem esperava por ele não decide de novo
-                    for p, (n, _) in list(self.pendentes.items()):
-                        if p == pid or n == achado.strip():
-                            del self.pendentes[p]
+                    # o registro deste travamento chegou: decide aqui, e a espera por ele não decide de novo
+                    # (só o mesmo número: outro travamento do mesmo programa continua esperando o seu)
+                    self.pendentes.pop(pid, None)
                 if caminho.startswith(TEMPORARIAS):
                     return
             self.marcar(nome, achado, EVENTO_DURA)

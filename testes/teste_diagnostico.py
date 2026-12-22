@@ -105,6 +105,9 @@ s = nova(espera_registro=0.4); s.registro_do_nucleo(registro("editor2[7373]: seg
 s.registro_do_nucleo(registro("editor2[7373]: segfault at 1 ip 1 sp 1 error 4 in editor2[1000+2000]"))
 time.sleep(0.7)
 confere("ao vivo: sem registro nenhum, conta depois da espera, uma vez só", [x["detalhe"] for x in s.lista()] == ["editor2"] and s.pendentes == {}, s.lista())
+s = nova(espera_registro=0.4); s.registro_do_nucleo(registro("editor3[7575]: segfault at 0 ip 0 sp 0 error 4 in editor3[1000+2000]"))
+s.registro_do_nucleo(registro("Process 7676 (editor3) of user 1000 dumped core.", COREDUMP_EXE="/tmp/obra/editor3")); time.sleep(0.7)
+confere("ao vivo: o registro de outro travamento do mesmo programa, em /tmp, não cala este", [x["detalhe"] for x in s.lista()] == ["editor3"], s.lista())
 CONSULTAS.clear(); REGISTRO[("7474", "atrasado")] = '{"COREDUMP_EXE": "/tmp/x/atrasado"}'
 s = nova(espera_registro=0.4); REGISTRO_ = REGISTRO.pop(("7474", "atrasado"))
 s.registro_do_nucleo(registro("atrasado[7474]: segfault at 0 ip 0 sp 0 error 4 in atrasado[1000+2000]")); REGISTRO[("7474", "atrasado")] = REGISTRO_; time.sleep(0.7)
