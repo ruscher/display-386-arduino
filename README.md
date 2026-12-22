@@ -51,9 +51,9 @@ O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X1
 | No computador | No display |
 |---|---|
 | Você está usando o computador | A temperatura do processador (o termômetro sobe, "°C" e o número) e o uso dele ("CPU" e a porcentagem), revezando: 10 s de um, 5 s do outro |
-| Você entra no computador | "HELLo" passa com uma **música de abertura**, no clima da do Windows XP, e a barra vai e volta enquanto o sistema carrega |
+| Você entra no computador | "HELLo" passa com uma **música de abertura** ([ouça](docs/sons/abertura.mp3)), no clima da do Windows XP, e a barra vai e volta enquanto o sistema carrega |
 | Volta da suspensão | "HELLo" e a barra, sem música |
-| Desliga ou reinicia | "bYE" passa duas vezes com a **música de encerramento**, os olhos se fecham e o display apaga |
+| Desliga ou reinicia | "bYE" passa duas vezes com a **música de encerramento** ([ouça](docs/sons/encerramento.mp3)), os olhos se fecham e o display apaga |
 | Suspende | "bYE", sem música |
 | Download, instalação, cópia, barra de progresso ou "aguarde" | A barra indo de um lado para o outro, alternando com o percentual quando ele é conhecido |
 | A tarefa termina | "ConCLUIdo", uma carinha feliz e o **Tema da Vitória** no speaker. Download cancelado não comemora |
@@ -65,8 +65,8 @@ O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X1
 | Vídeo em tela cheia | A contagem 3, 2, 1 dos filmes antigos e a película rodando, com brilho baixo |
 | Microfone em uso | "no Ar". Enquanto isso, as músicas de aviso não tocam |
 | A rede volta | "rEdE on" e, no speaker, o barulho de um **modem discado conectando** ([ouça](docs/sons/modem.mp3)) |
-| **E-mail novo** (Thunderbird, Evolution, Geary, Gmail no navegador...) | O envelope chega, "E-MAIL" passa e ele fica aberto, com um "plim" no speaker. Vários e-mails seguidos, uma festa só; num filme ou jogo, sem som |
-| **Bateria fraca** (notebook) | "bAtErIA", a pilha esvaziando e piscando vazia, a porcentagem e um alerta no speaker: aos 15% e de novo aos 5%, só descarregando |
+| **E-mail novo** (Thunderbird, Evolution, Geary, Gmail no navegador...) | O envelope chega, "E-MAIL" passa e ele fica aberto, com um "plim" no speaker ([ouça](docs/sons/carta.mp3)). Vários e-mails seguidos, uma festa só; num filme ou jogo, sem som |
+| **Bateria fraca** (notebook) | "bAtErIA", a pilha esvaziando e piscando vazia, a porcentagem e um alerta no speaker ([ouça](docs/sons/bateria.mp3)): aos 15% e de novo aos 5%, só descarregando |
 | Notificação, volume, USB, rede caiu, tela bloqueada | Um envelope, o número do volume ou "MUdo", "USb" chegando ou indo embora, "SEM rEdE", "bLoqUEAdo" |
 | Hora cheia | O número da hora |
 | Compilação ou processador acima de 90% | Um 8 correndo sem parar |
