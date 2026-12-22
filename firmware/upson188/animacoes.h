@@ -175,6 +175,15 @@ const Quadro Q54[] PROGMEM = { // turbo
 const Quadro Q55[] PROGMEM = { // historia
   {0x3E86,480}, {0x0000,60}, {0x36DB,480}, {0x0000,60}, {0x27CF,480}, {0x0000,60}, {0x1FE6,480}, {0x0000,60}, {0x1FED,480}, {0x0000,60}, {0x3EFD,480}, {0x0000,60}, {0x3687,480}, {0x0000,60}, {0x1FEF,480}, {0x0000,60}, {0x5FBF,480}, {0x0000,60}, {0x5FDB,480}, {0x0000,60}, {0x67CF,480}, {0x0000,60}, {0x5FED,480}, {0x0000,60}, {0x7EFD,480}, {0x0000,60}, {0x5FFF,480}, {0x0000,60}, {0x77EF,480}, {0x0000,60}
 };
+const Quadro Q56[] PROGMEM = { // cpu
+  {0x1C80,260}, {0x39B9,260}, {0x1F73,260}, {0x003E,260}
+};
+const Quadro Q57[] PROGMEM = { // email
+  {0x07B9,260}, {0x27F9,260}, {0x07B9,260}, {0x27F9,260}, {0x3C80,280}, {0x2079,280}, {0x19C0,280}, {0x13B3,280}, {0x3BA7,280}, {0x1877,280}, {0x1C30,280}, {0x0038,280}, {0x0000,280}, {0x27F9,700}, {0x0000,120}
+};
+const Quadro Q58[] PROGMEM = { // bateria
+  {0x3E00,300}, {0x3BFC,300}, {0x3C77,300}, {0x3CF8,300}, {0x2879,300}, {0x1850,300}, {0x3BB0,300}, {0x0077,300}, {0x0000,300}, {0x27F9,420}, {0x07F9,420}, {0x07B9,420}, {0x0000,200}, {0x07B9,300}, {0x0000,200}, {0x07B9,300}, {0x0000,200}, {0x07B9,300}, {0x0000,200}
+};
 const Animacao ANIMACOES[] PROGMEM = {
   {Q0, 9, 1}, // 0 hello
   {Q1, 14, 1}, // 1 bye
@@ -232,8 +241,11 @@ const Animacao ANIMACOES[] PROGMEM = {
   {Q53, 6, 1}, // 53 n188
   {Q54, 27, 0}, // 54 turbo
   {Q55, 30, 1}, // 55 historia
+  {Q56, 4, 1}, // 56 cpu
+  {Q57, 15, 0}, // 57 email
+  {Q58, 19, 1}, // 58 bateria
 };
-#define TOTAL_ANIMACOES 56
+#define TOTAL_ANIMACOES 59
 #define ANIM_HELLO 0
 #define ANIM_PINGUE 42
 #define ANIM_EQUALIZADOR 49

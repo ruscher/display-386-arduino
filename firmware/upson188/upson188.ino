@@ -53,7 +53,7 @@
 #include "animacoes.h"
 #include "musicas.h"
 
-#define VERSAO "4.6"
+#define VERSAO "4.7"
 const uint8_t SEGMENTOS = 15, SEG_UM = 14;
 const uint8_t SEM_PINO = 255;
 const uint8_t PINO_MIN = 2, PINO_MAX = 19;        // D2..D13 e A0..A5 (D0/D1 sao da USB)

@@ -7,6 +7,7 @@ Uso:
   upson status                  o que está aparecendo e se o Arduino está ligado
   upson progresso 45            mostra 45 (some após 2 min sem atualizar)
   upson temperatura             mostra a temperatura do processador
+  upson cpu                     mostra o uso do processador, em %
   upson numero 166              mostra um número de 0 a 199
   upson apagar                  apaga o display
   upson auto                    volta ao modo automático

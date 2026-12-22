@@ -9,6 +9,7 @@ porta_http = 8188        # painel em http://localhost:8188
 
 [temperatura]
 mostrar = true           # enquanto você usa o computador, mostra a temperatura do processador
+mostrar_cpu = true       # e o uso do processador ("CPU" e a %), revezando com a temperatura: 10 s de uma, 5 s do outro
 alerta = 80              # a partir de tantos °C, passa "WARNING TEMPERATURA ALTA", pisca com fogo e toca a música
                          # "cpu_quente" do musicas.txt (0 = nunca)
 
@@ -26,7 +27,7 @@ repetir_minutos = 30     # enquanto o problema continuar, avisa de novo (falhas 
 critica = 90             # a partir de tantos °C é falha grave, código F1 (0 = nunca)
 disco_alerta = 90        # % de uso do disco para avisar; lotado (98%) é falha grave
 ignorar_servicos = []    # serviços que falham e não importam, ex.: ["nmb"]
-ignorar_programas = []   # programas que podem fechar sozinhos sem aviso (A3), ex.: ["wlmaker_test"]
+ignorar_programas = []   # programas que podem fechar sozinhos sem aviso (A3), ex.: ["meu_jogo"]; os que rodam de /tmp já ficam de fora
 
 [detectar]
 barras_de_progresso = true   # barras dentro das janelas (GTK/Qt)
@@ -36,6 +37,10 @@ downloads = true             # arquivos .part/.crdownload crescendo
 janela_nova = true           # pisca quando uma janela abre
 janela_de_erro = true        # código A2, dois bipes, quando aparece uma janela ou aviso de erro
 notificacoes = true          # um envelope quando chega um aviso na área de trabalho
+email = true                 # e-mail novo (Thunderbird, Evolution, Geary, Gmail...): envelope, "E-MAIL" e a música "email"
+bateria = true               # notebook: a pilha esvaziando, a % e a música quando a bateria fica fraca e de novo crítica
+bateria_fraca = 15           # % para o primeiro aviso (só descarregando)
+bateria_critica = 5          # % para o segundo
 jogos = true                 # "1UP" e ping-pong enquanto um jogo está aberto
 musica = true                # barras que dançam com o som de verdade
 filmes = true                # vídeo em tela cheia: contagem de cinema, com brilho baixo

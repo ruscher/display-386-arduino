@@ -275,6 +275,8 @@ class Display:
                         return r
                     if r is None:              # reiniciou bem agora, e o comando pode ter se perdido
                         self._reiniciou()
+                        if not repetir:
+                            return None
                         continue
                     if not repetir:
                         return None

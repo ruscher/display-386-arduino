@@ -31,12 +31,13 @@ from display import Display
 RAIZ = Path(__file__).resolve().parent.parent
 PADRAO = {
     "porta": "", "brilho": 63, "brilho_dormindo": 12, "ocioso_minutos": 2, "dormir_minutos": 30, "porta_http": 8188,
-    "temperatura": {"mostrar": True, "alerta": 80},
+    "temperatura": {"mostrar": True, "mostrar_cpu": True, "alerta": 80},
     "detectar": {
         "barras_de_progresso": True, "titulos_de_janelas": True, "programas": True, "downloads": True,
         "janela_nova": True, "processador": True, "processador_limite": 90,
         "janela_de_erro": True, "notificacoes": True, "jogos": True, "musica": True, "filmes": True, "microfone": True, "volume": True,
         "usb": True, "rede": True, "tela_bloqueada": True, "hora_cheia": True, "jogos_extras": [],
+        "email": True, "bateria": True, "bateria_fraca": 15, "bateria_critica": 5,
         "pastas_de_download": ["~/Downloads"], "ignorar_programas": [], "ignorar_janelas": []},
     "diagnostico": {"ligado": True, "bipes": True, "autoteste": True, "repetir_minutos": 30, "critica": 90, "disco_alerta": 90,
                     "ignorar_servicos": [], "ignorar_programas": []},
@@ -47,11 +48,15 @@ PINOS_SEG = [*range(2, 9), *range(11, 19)]      # D9 e D10 são do speaker e A5 
 THRILLER_DE_NOVO = 600      # segundos: se o processador ficar esquentando e esfriando, a música não repete antes disso
 REDE_CAIU = 30             # segundos sem rede até virar o problema A7; antes disso é só o "SEM rEdE" (o celular reconectando)
 MODEM_DE_NOVO = 300         # segundos: com o Wi-Fi caindo e voltando, o modem não toca a cada volta
+EMAIL_DE_NOVO = 60          # segundos: dez e-mails de uma vez tocam a música uma vez só
+DESPEDIDA_MAX = 4.0         # segundos que o desligamento espera a música do "Bye" (o systemd espera no máximo 5)
 COMEMORAR_DE_NOVO = 20      # segundos: a música tem 19, e uma instalação com várias barras não deve recomeçá-la
 TAREFAS = {"instalando", "baixando", "copiando", "carregando", "aguardando", "progresso"}      # todas usam a barra que vai e volta
 CARREGANDO = "pingue"
 # o que o computador está fazendo por bastante tempo; a temperatura aparece no meio
 TEMPERATURA_A_CADA, TEMPERATURA_POR = 45, 7
+# em uso, a temperatura e o uso do processador se revezam: tantos segundos de cada
+CICLO_TEMPERATURA, CICLO_CPU = 10, 5
 # existe se o "Hello" já passou nesta sessão; some sozinho quando o computador desliga
 JA_DISSE_HELLO = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "upson-hello-{}")
 
@@ -185,7 +190,8 @@ class Cerebro:
             avisar(f"musicas.txt: {e}")
             self.musicas, self.musicas_id = [], None
         self.avisou_musicas = None  # a identidade da placa sobre a qual já avisamos
-        self.modem_de_novo = 0.0
+        self.modem_de_novo = self.email_de_novo = 0.0
+        self.duracoes = {**musicas.DURACAO_EFEITOS, **{n: sum(ms for _, ms in v) / 1000 for n, v in lidas.items()}} if self.musicas else {}
         self._monta_detectores()
         self.desempenho = Desempenho(cfg["turbo"], avisar, lambda: self.rodando) if cfg["turbo"]["desempenho"] else None
         self.proximo_turbo = 0.0
@@ -199,7 +205,8 @@ class Cerebro:
         self.proc = detectores.Processos(d["ignorar_programas"], jogos)
         pastas = [os.path.expanduser(p) for p in d["pastas_de_download"]]
         self.down = detectores.Downloads(pastas) if d["downloads"] else None
-        self.cpu = detectores.Cpu(d["processador_limite"]) if d["processador"] else None
+        self.cpu = detectores.Cpu(d["processador_limite"]) if d["processador"] or self.cfg["temperatura"]["mostrar_cpu"] else None
+        self.bateria = detectores.Bateria(d["bateria_fraca"], d["bateria_critica"]) if d["bateria"] else None
         t = self.cfg["temperatura"]
         self.termometro = detectores.Temperatura(t["alerta"])
         self.jan = self.barras = None
@@ -208,7 +215,7 @@ class Cerebro:
         vivo = lambda: self.rodando
         self.som = sinais.Som(vivo) if d["musica"] or d["filmes"] or d["microfone"] or d["volume"] else None
         self.dancando = sinais.Barras(self._altura_das_barras, vivo) if d["musica"] else None
-        self.avisos = sinais.Avisos(vivo) if d["notificacoes"] or d["janela_de_erro"] else None
+        self.avisos = sinais.Avisos(vivo) if d["notificacoes"] or d["janela_de_erro"] or d["email"] else None
         self.usb = sinais.Usb() if d["usb"] else None
         self.rede = sinais.Rede() if d["rede"] else None
 
@@ -267,7 +274,9 @@ class Cerebro:
             if self.down.concluidos:
                 self.comemorar()
         if self.cpu:
-            achados["processador"] = self.cpu.ler()
+            ocupado = self.cpu.ler()
+            if d["processador"]:
+                achados["processador"] = ocupado
         if time.monotonic() >= self.proxima_temp:
             self.proxima_temp = time.monotonic() + 2
             self.temp = self.termometro.ler()
@@ -285,6 +294,8 @@ class Cerebro:
                 self.acusar_erro()
             elif tipo == "concluido" and d["notificacoes"]:
                 self.comemorar()
+            elif tipo == "email" and d["email"]:
+                self._chegou_email()
             elif d["notificacoes"] and agora - self.avisou > 10:
                 self.avisou = agora
                 self.mostrar_avulso("mensagem", so_ocioso=True)
@@ -298,6 +309,9 @@ class Cerebro:
                 self._tira_da_fila(self._e_da_rede)     # o "SEM rEdE" e o A7 ficaram velhos: não barram a volta
             if nome and self.mostrar_avulso(nome, so_ocioso=True) and nome == "comrede":
                 self._toca_modem()                 # o modem discado conectando, junto com o "rEdE on"
+        bateria = self.bateria.ler() if self.bateria else None
+        if bateria:
+            self._bateria_fraca(*bateria)
         if self.sem_rede_desde is not None and agora - self.sem_rede_desde >= REDE_CAIU and self.cfg["diagnostico"]["ligado"]:
             self.saude.marcar("rede")              # caiu e não voltou: aí é problema
         h = time.localtime()
@@ -305,6 +319,22 @@ class Cerebro:
             self.hora = h.tm_hour
             if d["hora_cheia"] and h.tm_min == 0 and not self.dormindo:
                 self.mostrar([(Tela("hora", anim="janela"), 0.9), (Tela("hora", numero=h.tm_hour), 3)], so_ocioso=True)
+
+    def _chegou_email(self):
+        """O envelope com "E-MAIL" e a música; vários e-mails seguidos não repetem a festa."""
+        agora = time.monotonic()
+        if agora < self.email_de_novo:
+            return
+        self.email_de_novo = agora + EMAIL_DE_NOVO
+        if self.mostrar_avulso("email", so_ocioso=self.atividade in ("filme", "jogando")):
+            self._toca_com_respeito("email")
+
+    def _bateria_fraca(self, nivel, pct):
+        """A pilha esvaziando e a porcentagem, com música (até no meio de um filme: é para não perder o trabalho)."""
+        self.dormindo = False
+        self.mostrar([(Tela("bateria", anim="bateria"), animacoes.duracao("bateria") - 0.15), (Tela("bateria", numero=pct), 3)])
+        self._toca("bateria_fraca")
+        avisar(f"Bateria {'crítica' if nivel == 'critica' else 'fraca'}: {pct}%")
 
     def _ve_atividade(self, cheia):
         d = self.cfg["detectar"]
@@ -468,12 +498,16 @@ class Cerebro:
                    "(o Arduino tocaria a errada)")
         return da_placa == self.musicas_id
 
+    def _toca_com_respeito(self, evento):
+        """Música de um acontecimento que pode esperar: nem dormindo, nem num filme ou jogo, nem com a tela bloqueada."""
+        if self.dormindo or self.atividade in ("filme", "jogando", "trancado"):
+            return False
+        return self._toca(evento)
+
     def _toca_modem(self):
-        """O modem da volta da rede, com respeito: nem dormindo, nem no meio de um filme ou jogo, nem a cada volta."""
+        """O modem da volta da rede, com respeito e não a cada volta."""
         agora = time.monotonic()
-        if self.dormindo or self.atividade in ("filme", "jogando", "trancado") or agora < self.modem_de_novo:
-            return
-        if self._toca("rede_on"):
+        if agora >= self.modem_de_novo and self._toca_com_respeito("rede_on"):
             self.modem_de_novo = agora + MODEM_DE_NOVO
 
     def pedir(self, pid=None, segundos=None, **o_que):
@@ -488,17 +522,28 @@ class Cerebro:
                 self.fila = self._problemas_na_fila()
 
     # ------------------------------------------------------------ ligar, desligar e suspender
-    def saudar(self):
+    def saudar(self, entrou=False):
+        """O "Hello". Ao entrar no computador (e não ao voltar da suspensão), com a música de abertura."""
         self.mostrar([(Tela("hello", anim="hello"), animacoes.duracao("hello") - 0.15), (Tela("carregando", anim=CARREGANDO), 5)])
+        if entrou:
+            self._toca("ligar")
         if self.cfg["diagnostico"]["ligado"] and self.cfg["diagnostico"]["autoteste"]:
             self.autoteste_em = time.monotonic() + 20
 
-    def despedir(self):
-        """Manda o "Bye" e não fala mais com o display. O Arduino passa o letreiro sozinho, mesmo com o computador já parando."""
+    def despedir(self, desligando=False):
+        """Manda o "Bye" e não fala mais com o display. O Arduino passa o letreiro sozinho, mesmo com o computador já parando.
+        Desligando ou reiniciando, toca a música de encerramento e segura o desligamento até ela acabar (no máximo 4 s)."""
+        ate = time.monotonic()
         with self.envio:
             if not self.despedida:
                 self.despedida = True
-                self.display.comando(f"F {animacoes.NOMES.index('bye')}")
+                self.display.comando(f"F {animacoes.NOMES.index('bye')}")      # o F cala o speaker: a música vem depois
+                nome, inicio = self.eventos.get("desligar"), time.monotonic()
+                # sem repetir: no desligamento não dá tempo de chamar e reiniciar a placa; o prazo conta desde o envio
+                if desligando and nome in self.musicas and self.display.conectado and self.musicas_gravadas() is not False \
+                        and self.display.comando(f"S {self.musicas.index(nome)}", repetir=False) == "OK":
+                    ate = inicio + min(self.duracoes.get(nome, DESPEDIDA_MAX), DESPEDIDA_MAX)
+        time.sleep(max(0.0, ate - time.monotonic()))
 
     def acordar(self, dormiu=True):
         with self.envio:
@@ -538,7 +583,9 @@ class Cerebro:
             if avulso and not (m and m["tela"].progresso is not None):
                 return avulso
             if m:
-                return Tela("temperatura", self.temp) if m["tela"].estado == "temperatura" else m["tela"]
+                if m["tela"].estado in ("temperatura", "cpu"):      # o número ao vivo
+                    return Tela("cpu", self.cpu.uso) if m["tela"].estado == "cpu" and self.cpu else Tela("temperatura", self.temp)
+                return m["tela"]
         auto = self.auto
         if auto and auto[0] == "trabalhando" and self.atividade:
             auto = None                        # um jogo ocupa o processador, e não é novidade
@@ -556,12 +603,22 @@ class Cerebro:
         if dorme:
             return Tela("dormindo")
         em_uso = parado is not None and parado < self.cfg["ocioso_minutos"] * 60
-        ver_temperatura = self.temp is not None and self.cfg["temperatura"]["mostrar"]
         if self.atividade:
-            if ver_temperatura and self.atividade != "trancado" and agora % TEMPERATURA_A_CADA < TEMPERATURA_POR:
-                return Tela("temperatura", self.temp)
+            # numa atividade, os números passam de vez em quando: uma vez a temperatura, na seguinte a CPU
+            numeros = self._numeros(agora // TEMPERATURA_A_CADA % 2 == 1)
+            if numeros and self.atividade != "trancado" and agora % TEMPERATURA_A_CADA < TEMPERATURA_POR:
+                return numeros
             return Tela(self.atividade)
-        return Tela("temperatura", self.temp) if em_uso and ver_temperatura else Tela("ocioso")
+        numeros = self._numeros(agora % (CICLO_TEMPERATURA + CICLO_CPU) >= CICLO_TEMPERATURA)
+        return numeros if em_uso and numeros else Tela("ocioso")
+
+    def _numeros(self, vez_da_cpu):
+        """A temperatura ou o uso do processador (o que estiver ligado e tiver leitura; a CPU na vez dela), ou None."""
+        temperatura = self.temp is not None and self.cfg["temperatura"]["mostrar"]
+        uso = self.cpu.uso if self.cpu and self.cfg["temperatura"]["mostrar_cpu"] else None
+        if uso is not None and (vez_da_cpu or not temperatura):
+            return Tela("cpu", uso)
+        return Tela("temperatura", self.temp) if temperatura else None
 
     def _envia(self, tela):
         with self.envio:
@@ -573,7 +630,7 @@ class Cerebro:
         agora = time.monotonic()
         brilho = self.cfg["brilho_dormindo" if estado in ("dormindo", "trancado", "filme") else "brilho"]
         alvo = (*tela, brilho)
-        termico = estado in ("temperatura", "quente") and progresso is not None
+        termico = estado in ("temperatura", "quente", "cpu") and progresso is not None
         self.mostrando = {"estado": estado or "numero", "progresso": None if termico else progresso, "numero": numero,
                           "texto": codigo or texto}
         if self.display.conectado and alvo == self.enviado and self.conexao == self.display.conexoes:
@@ -598,6 +655,8 @@ class Cerebro:
             r = self.display.comando(f"X {d | u << 7:04X}")
         elif texto:
             r = self.display.comando(f"= {LETRA_MS} 0 " + "".join(f"{m:02X}" for m in animacoes.texto_livre(texto)))
+        elif termico and estado == "cpu":                 # como um progresso, com o "CPU" no lugar da barra
+            r = self.display.comando(f"P {progresso} {animacoes.NOMES.index('cpu')}")
         elif termico:
             r = self.display.comando(f"K {progresso} {int(estado == 'quente')}")
         elif progresso is not None:
@@ -687,7 +746,7 @@ class Cerebro:
     def _laco_display(self):
         if not self.ja_saudou.exists() and self.display.conectar():      # a primeira vez desde o login
             self.ja_saudou.touch()
-            self.saudar()
+            self.saudar(entrou=True)
         if time.monotonic() < self.calibrando_ate:
             self.enviado = None
             self.display.conectar()
@@ -755,11 +814,12 @@ class Cerebro:
                 raise ValueError("animação desconhecida: " + str(nome))
             if nome == "temperatura" and self.temp is None:
                 raise ValueError("não encontrei um sensor de temperatura do processador")
+            vivo = nome in ("ocioso", "temperatura") or nome == "cpu" and p.get("segundos") is None and self.cpu is not None
             if p.get("segundos") is not None:
                 self.automatico()
                 self.mostrar_avulso(nome, inteiro("segundos", 1, 3600))
             else:
-                self.pedir(pid, estado=nome, anim=nome if nome not in ("ocioso", "temperatura") else None)
+                self.pedir(pid, estado=nome, anim=None if vivo else nome)
         elif a == "progresso":
             nome = p.get("nome") if p.get("nome") in tuple(TAREFAS) else "progresso"
             valor = inteiro("valor", 0, 100)
@@ -1003,8 +1063,9 @@ def main():
         avisar(f"Sem aviso antecipado de desligamento: {e}")
     cerebro.laco()
     sinais.encerrar()
-    if cerebro.despedida or sinais.desligando():
-        cerebro.despedir()
+    desligando = sinais.desligando()
+    if cerebro.despedida or desligando:
+        cerebro.despedir(desligando)
         display.fechar(despedida=True)
     else:
         display.fechar()

@@ -2,6 +2,17 @@
 
 As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X para mudanças que pedem montar ou configurar de novo. O programa do Arduino (firmware) tem numeração própria. Quando o serviço passa a pedir um firmware mais novo, `upson gravar` grava o que veio junto.
 
+## 1.4.0 (22/12/2026)
+
+- **Firmware 4.7**, com três animações novas. Depois de atualizar, rode `upson gravar`: o serviço não aceita mais o 4.6.
+- **Música de abertura e de encerramento**, compostas para o projeto no clima das do Windows XP (só parecidas, não são as dele). A de abertura toca com o "HELLo" quando você entra no computador. A de encerramento toca com o "bYE" ao desligar ou reiniciar, e o desligamento espera por ela, no máximo 4 segundos. Na suspensão e na volta dela, sem música. Ouça a [abertura](https://github.com/ruscher/display-386-arduino/blob/main/docs/sons/abertura.mp3) e o [encerramento](https://github.com/ruscher/display-386-arduino/blob/main/docs/sons/encerramento.mp3), gravados do Arduino virtual.
+- **Uso do processador:** em uso, o display reveza a temperatura (10 s) e o uso do processador (5 s): "CPU" passa e aparece a porcentagem. Também há o `upson cpu`. Desligue com `mostrar_cpu = false`, em `[temperatura]`.
+- **E-mail novo:** a notificação do Thunderbird, Evolution, Geary e outros, ou do Gmail e do Outlook no navegador, mostra o envelope com "E-MAIL" passando e toca um "plim". Vários e-mails seguidos, uma festa só; num filme ou jogo, sem som. Desligue com `email = false`.
+- **Bateria fraca (notebook):** "bAtErIA", a pilha esvaziando, a porcentagem e um alerta no speaker, aos 15% e de novo aos 5%, só descarregando. Toca até no meio de um filme. As baterias de mouse e teclado sem fio não contam. Ajuste com `bateria_fraca` e `bateria_critica`.
+- **Menos alarme falso:** um programa que trava rodando de uma pasta temporária (`/tmp`) é um teste recém-compilado, e não gera mais o A3.
+- Releases no GitHub com o `.hex` pronto, e o `pkgbuild/publicar-aur.sh` para publicar o pacote no AUR.
+- README com uma animação das novidades, feita com os mesmos quadros gravados no Arduino.
+
 ## 1.3.1 (21/12/2026)
 
 - **Correção:** o `upson gravar` podia falhar com "Device or resource busy" logo depois de instalar o pacote ou de ligar a placa. O ModemManager achava que o Uno original era um modem e prendia a porta por uns 25 segundos, mandando comandos AT para ele. Agora:

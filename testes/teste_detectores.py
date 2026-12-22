@@ -116,10 +116,34 @@ d._Cache.ate = {}
 
 # ---- sinais do sistema
 import json, sinais as S
-def aviso(titulo, corpo="", troca=0, **dicas): return json.dumps({"member": "Notify", "payload": {"data": ["app", troca, "", titulo, corpo, [], {k.replace("_", "-"): {"data": v} for k, v in dicas.items()}, -1]}})
+def aviso(titulo, corpo="", troca=0, app="app", **dicas): return json.dumps({"member": "Notify", "payload": {"data": [app, troca, "", titulo, corpo, [], {k.replace("_", "-"): {"data": v} for k, v in dicas.items()}, -1]}})
 for a, esp in ((aviso("Download concluído", "foto.png"), "concluido"), (aviso("Oi", "tudo bem?"), "mensagem"), (aviso("Erro ao montar"), "erro"),
                (aviso("Disco", "a leitura falhou", urgency=2), "erro"), (aviso("Volume", value=40), None), (aviso("Faixa", troca=7), None), ("lixo", None), ("[]", None)):
     confere(f"aviso -> {esp}", S.Avisos.tipo(a) == esp, S.Avisos.tipo(a))
+for a, esp, como in ((aviso("Ana Souza", "Reunião amanhã", app="Thunderbird"), "email", "Thunderbird"),
+                    (aviso("Ana Souza", "Proposta", desktop_entry="org.gnome.Geary"), "email", "desktop-entry do Geary"),
+                    (aviso("Novo e-mail", "Ana: proposta", app="Firefox"), "email", "Gmail no navegador"),
+                    (aviso("Ana", "tudo bem?", app="Telegram"), "mensagem", "conversa não é e-mail"),
+                    (aviso("Ana", "manda por e-mail", app="Telegram"), "mensagem", "falar de e-mail numa conversa não é e-mail"),
+                    (aviso("Erro ao enviar", "sem conexão", app="Thunderbird"), "erro", "erro do Thunderbird é erro")):
+    confere(f"aviso -> {esp} ({como})", S.Avisos.tipo(a) == esp, S.Avisos.tipo(a))
+# bateria do notebook: avisa uma vez em cada limite, só descarregando; a do mouse sem fio não conta
+_pasta_pilhas = tempfile.TemporaryDirectory(); pilhas = Path(_pasta_pilhas.name) / "power_supply"
+def pilha(nome, pct, status="Discharging", tipo="Battery", scope=None):
+    (pilhas / nome).mkdir(parents=True, exist_ok=True)
+    for arq, v in (("type", tipo), ("capacity", pct), ("status", status)) + ((("scope", scope),) if scope else ()):
+        (pilhas / nome / arq).write_text(f"{v}\n")
+bat = d.Bateria(15, 5, pilhas, a_cada=0)
+confere("sem bateria (desktop): nada", bat.ler() is None and bat.pct is None)
+pilha("AC", 1, tipo="Mains"); pilha("hidpp_battery_0", 3, scope="Device"); pilha("BAT0", 40)
+confere("o carregador e a pilha do mouse não contam", bat.ler() is None and bat.pct == 40, bat.pct)
+pilha("BAT0", 15); confere("chegou a 15% descarregando: fraca", bat.ler() == ("fraca", 15))
+pilha("BAT0", 12); confere("...uma vez só", bat.ler() is None)
+pilha("BAT0", 5); confere("5%: crítica", bat.ler() == ("critica", 5))
+pilha("BAT0", 4); confere("...uma vez só também", bat.ler() is None)
+pilha("BAT0", 4, "Charging"); bat.ler(); pilha("BAT0", 14); confere("carregou e voltou a descarregar: avisa de novo", bat.ler() == ("fraca", 14))
+pilha("BAT0", 10, "Not charging"); confere("ligado na tomada sem carregar: não avisa", bat.ler() is None)
+pilha("BAT1", 30); pilha("BAT0", 0); confere("duas baterias: a média", bat.ler() == ("fraca", 15) and bat.pct == 15, bat.pct)
 toca = lambda **k: {"corked": False, "mute": False, "properties": {"application.name": "Firefox"}, **k}
 confere("som tocando", S.Som.ouvindo([toca()]) and not S.Som.ouvindo([toca(corked=True)]) and not S.Som.ouvindo([toca(mute=True)])
         and not S.Som.ouvindo([toca(properties={"media.role": "event"})]) and not S.Som.ouvindo([]))

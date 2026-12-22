@@ -26,6 +26,18 @@ const Nota N5[] PROGMEM = { // thriller
 const Nota N6[] PROGMEM = { // senna
   {100,238}, {100,238}, {98,952}, {0,238}, {98,238}, {0,238}, {98,238}, {96,1429}, {100,238}, {100,238}, {98,952}, {91,476}, {100,1429}
 };
+const Nota N7[] PROGMEM = { // abertura
+  {84,300}, {91,300}, {96,300}, {100,600}, {98,300}, {103,600}, {108,1200}
+};
+const Nota N8[] PROGMEM = { // encerramento
+  {103,714}, {100,714}, {96,714}, {98,357}, {84,1429}
+};
+const Nota N9[] PROGMEM = { // carta
+  {88,120}, {91,120}, {96,240}, {0,120}, {91,240}
+};
+const Nota N10[] PROGMEM = { // bateria
+  {93,200}, {0,200}, {93,200}, {0,200}, {89,400}
+};
 const Musica MUSICAS[] PROGMEM = {
   {N0, 39}, // 0 starwars
   {N1, 49}, // 1 walkoflife
@@ -34,10 +46,14 @@ const Musica MUSICAS[] PROGMEM = {
   {N4, 75}, // 4 smoothcriminal
   {N5, 31}, // 5 thriller
   {N6, 13}, // 6 senna
+  {N7, 7}, // 7 abertura
+  {N8, 5}, // 8 encerramento
+  {N9, 5}, // 9 carta
+  {N10, 5}, // 10 bateria
 };
-#define TOTAL_MUSICAS 7   // depois delas, os efeitos: 7 modem
+#define TOTAL_MUSICAS 11   // depois delas, os efeitos: 11 modem
 #define VOLUME_INICIAL 100
-#define MUSICAS_ID 33447   // muda com as notas e o turbo
+#define MUSICAS_ID 23977   // muda com as notas e o turbo
 const uint8_t TURBO_LIGADO_MUSICAS[] PROGMEM = {0, 4};
 #define TURBO_LIGADO_NUMERO 133
 const uint8_t TURBO_DESLIGADO_MUSICAS[] PROGMEM = {1, 2};

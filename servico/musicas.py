@@ -11,8 +11,9 @@ from pathlib import Path
 import caminhos
 
 RAIZ = caminhos.RAIZ
-EVENTOS = ("cpu_quente", "concluido", "rede_on")     # avisos do computador: uma música cada um, ou nenhuma
+EVENTOS = ("cpu_quente", "concluido", "rede_on", "ligar", "desligar", "email", "bateria_fraca")   # uma música cada um, ou nenhuma
 EFEITOS = ("modem",)       # sons feitos pelo próprio Arduino, que vêm depois das músicas (o modem é a de número TOTAL_MUSICAS)
+DURACAO_EFEITOS = {"modem": 8.8}       # segundos de cada som do próprio Arduino (o modem: MODEM_SOM no firmware)
 MAX_MUSICAS = 250          # os números 253 a 255 o Arduino usa para o modem, os bipes e o silêncio
 TOM = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11, "h": 11}
 NOTA = re.compile(r"^(\d+)?([a-hp])(#)?(\.)?(\d)?(\.)?$")

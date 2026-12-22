@@ -12,6 +12,7 @@ build/
 /pkgbuild/*
 !/pkgbuild/PKGBUILD
 !/pkgbuild/upson188.install
+!/pkgbuild/publicar-aur.sh
 
 # Editores e sistema
 .vscode/

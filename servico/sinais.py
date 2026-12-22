@@ -192,6 +192,11 @@ class Avisos:
     TERMINOU = re.compile(r"\b(download|baixad|baixou|c[óo]pia|copiad|transfer|instala|atualiza|convers|extra[ií]|backup|grava|render|compila|build)",
                           re.I)
     FIM = re.compile(r"\b(conclu[ií]d[oa]s?|finalizad[oa]s?|complet[oa]s?|completed?|finished|terminou|terminad[oa]|pronto|done|succe\w+|sucesso)\b", re.I)
+    # e-mail: pelo programa que avisa (ou o desktop-entry dele) ou, no navegador, pelo texto (Gmail, Outlook...)
+    CORREIO = re.compile(r"thunderbird|betterbird|evolution|geary|kmail|mailspring|claws|sylpheed|trojita|balsa|mailnag|"
+                         r"gnome-?mail|\bmail\b", re.I)
+    EMAIL = re.compile(r"\b(e-?mails?|gmail|outlook|hotmail|caixa de entrada|inbox|new mail|novo e-?mail)\b", re.I)
+    NAVEGADOR = re.compile(r"firefox|librewolf|waterfox|floorp|zen|chrom|brave|vivaldi|opera|edge|epiphany|falkon|web", re.I)
 
     def __init__(self, rodando=lambda: True):
         self.fila = queue.SimpleQueue()
@@ -200,7 +205,7 @@ class Avisos:
 
     @classmethod
     def tipo(cls, linha):
-        """'erro', 'concluido', 'mensagem' ou None (volume, brilho e outros que só atualizam um aviso aberto)."""
+        """'erro', 'concluido', 'email', 'mensagem' ou None (volume, brilho e outros que só atualizam um aviso aberto)."""
         try:
             m = json.loads(linha)
             if m.get("member") != "Notify":
@@ -210,11 +215,15 @@ class Avisos:
                 return None
             urgente = dicas.get("urgency", {}).get("data") == 2
             texto = f"{titulo} {corpo}"
+            quem = f"{app} {dicas.get('desktop-entry', {}).get('data', '')}"
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
         if ERRO.search(titulo) or urgente and ERRO.search(texto):
             return "erro"
-        return "concluido" if cls.TERMINOU.search(texto) and cls.FIM.search(texto) else "mensagem"
+        if cls.TERMINOU.search(texto) and cls.FIM.search(texto):
+            return "concluido"
+        # pelo texto, só no navegador: no Telegram, "manda por e-mail" é conversa
+        return "email" if cls.CORREIO.search(quem) or cls.NAVEGADOR.search(quem) and cls.EMAIL.search(texto) else "mensagem"
 
     def _linha(self, linha):
         t = self.tipo(linha)
@@ -332,7 +341,7 @@ class Energia:
     def _sinal(self, _con, _quem, _onde, _interface, sinal, dados):
         if dados[0]:
             try:
-                self.dormir()
+                self.dormir(sinal == "PrepareForShutdown")      # desligando ou reiniciando (e não suspendendo)
             finally:
                 self._solta()
         else:
