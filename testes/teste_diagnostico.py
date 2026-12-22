@@ -8,7 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "servico"))
 import animacoes as an
 import diagnostico as d
 REGISTRO = {}       # (pid, nome) -> a saída do journalctl; nada aqui depende dos travamentos deste computador
-d.registro_do_travamento = lambda pid, nome: REGISTRO.get((str(pid), nome), "")
+CONSULTAS = []      # a hora do travamento que cada consulta ao registro recebeu
+REGISTRO_DE_VERDADE = d.registro_do_travamento
+d.registro_do_travamento = lambda pid, nome, quando=None: (CONSULTAS.append(quando), REGISTRO.get((str(pid), nome), ""))[1]
 
 falhas = total = 0
 def confere(nome, cond, info=""):
@@ -75,6 +77,44 @@ confere("registro: caminho que não é UTF-8 vem em bytes e é lido", d.executav
 (T / "proc/5454").mkdir(parents=True, exist_ok=True); (T / "proc/5454/exe").symlink_to("/tmp/obra/x")
 (T / "proc/5454/comm").write_bytes("abcdefghijklmn".encode() + "é".encode()[:1] + b"\n")
 confere("nome cortado no meio de uma letra acentuada não derruba a leitura", d.executavel(5454, "abcdefghijklmné", T / "proc") == "")
+# a escuta lê o journal em JSON: cada registro traz a própria hora, e o do systemd-coredump traz o programa que travou
+import json
+def registro(msg, quando=1797900000.5, **campos): return json.dumps({"MESSAGE": msg, "__REALTIME_TIMESTAMP": str(int(quando * 1e6)), **campos})
+s = nova(); s.registro_do_nucleo(registro("Process 6161 (obra) of user 1000 dumped core.\n\nStack trace of thread 6161:\n#0  0x00007f n/a (libc.so.6 + 0x9b8d4)", COREDUMP_EXE="/tmp/obra/build/obra"))
+confere("JSON: o registro do coredump diz que o programa era de /tmp: não conta", s.lista() == [], s.lista())
+s.registro_do_nucleo(registro("Process 6262 (gimp) of user 1000 dumped core.\n\nStack trace of thread 6262:\n#0  0x00007f n/a (libgimp.so + 0x10)", COREDUMP_EXE="/usr/bin/gimp"))
+confere("JSON: de /usr/bin conta, e a pilha não vira outro problema", [x["detalhe"] for x in s.lista()] == ["gimp"], s.lista())
+CONSULTAS.clear(); REGISTRO[("6363", "teste")] = '{"COREDUMP_EXE": "/tmp/t/teste"}'
+s = nova(); s.registro_do_nucleo(registro("teste[6363]: segfault at 0 ip 0 sp 0 error 4 in teste[1000+2000]", quando=1797900123.25))
+confere("JSON: a mensagem do núcleo consulta o registro na hora do travamento, não na de agora", CONSULTAS == [1797900123.25] and s.lista() == [], (CONSULTAS, s.lista()))
+s = nova(); s.registro_do_nucleo(json.dumps({"MESSAGE": list("Process 6464 (yad) of user 1000 dumped core.".encode()), "COREDUMP_EXE": list(b"/usr/bin/yad\xff")}))
+confere("JSON: mensagem e caminho em bytes são lidos", [x["detalhe"] for x in s.lista()] == ["yad"], s.lista())
+s = nova(); [s.registro_do_nucleo(x) for x in ("", "não é json", "[1, 2]", '{"MESSAGE": 5}', '{"__REALTIME_TIMESTAMP": "x", "MESSAGE": "a"}')]
+confere("JSON: registro estranho é ignorado sem quebrar", s.lista() == [], s.lista())
+# a janela da consulta parte da hora do travamento
+import subprocess as sp
+class Rodou:
+    args = None
+    def __call__(self, args, **_): Rodou.args = args; return sp.CompletedProcess(args, 0, "", "")
+real_run, d.subprocess.run = d.subprocess.run, Rodou()
+try:
+    REGISTRO_DE_VERDADE(42, "prog", 1797900123.9); com_hora = Rodou.args
+    REGISTRO_DE_VERDADE(42, "prog"); sem_hora = Rodou.args
+finally:
+    d.subprocess.run = real_run
+confere("consulta: da hora do travamento a 5 minutos depois", com_hora[com_hora.index("--since") + 1] == "@1797900118" and com_hora[com_hora.index("--until") + 1] == "@1797900423", com_hora)
+confere("consulta: sem a hora, os últimos 12 minutos", sem_hora[sem_hora.index("--since") + 1] == "-12min" and "--until" not in sem_hora, sem_hora)
+escutas, real_escuta = [], d._escuta
+d._escuta = lambda cmd, ao_ler, vivo: escutas.append((cmd, ao_ler))
+try:
+    s = d.Saude(AJUSTES, ao_entrar=True, proc=T / "proc", hwmon=T / "hwmon", cpu=T / "cpu", blocos=T / "blocos")
+finally:
+    d._escuta = real_escuta
+c, ao_ler = escutas[0]
+confere("a escuta pede JSON com a mensagem e o programa, e entrega ao leitor de JSON",
+        c[c.index("-o") + 1] == "json" and "--output-fields=MESSAGE,COREDUMP_EXE" in c and ao_ler == s.registro_do_nucleo and c[6] == "all", c)
+s.registro_do_nucleo(registro("kernel: BTRFS info (device sda2): using crc32c"))
+confere("depois do primeiro registro, se a escuta cair e voltar, não relê tudo", c[6] == "0", c)
 # relendo as mensagens ao entrar: o número do gimp que travou já é de um teste em /tmp; o nome não bate, então conta
 (T / "proc/4545").mkdir(parents=True, exist_ok=True); (T / "proc/4545/exe").symlink_to("/tmp/obra/teste"); (T / "proc/4545/comm").write_text("teste\n")
 s = nova(); s.linha_do_nucleo("gimp[4545]: segfault at 0 ip 0 sp 0 error 4 in libgimp.so[1000+2000]")

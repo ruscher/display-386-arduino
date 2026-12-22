@@ -6,7 +6,7 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-[![Versão 1.4.0](https://img.shields.io/badge/vers%C3%A3o-1.4.0-0b6b45)](CHANGELOG.md)
+[![Versão 1.4.1](https://img.shields.io/badge/vers%C3%A3o-1.4.1-0b6b45)](CHANGELOG.md)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)

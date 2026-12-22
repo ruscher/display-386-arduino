@@ -86,15 +86,27 @@ SONDAS = {"gfxtest", "glxtest", "vaapitest", "vulkantest"}
 TEMPORARIAS = ("/tmp/", "/var/tmp/", "/dev/shm/")
 
 
-def registro_do_travamento(pid, nome):
-    """O último travamento deste número e nome, guardado pelo systemd-coredump, em JSON (os testes trocam esta função)."""
+def texto_do_registro(valor):
+    """Um campo do journal em JSON: o que não é UTF-8 vem como lista de bytes."""
+    if isinstance(valor, list):
+        try:
+            return bytes(valor).decode(errors="replace")
+        except (TypeError, ValueError):
+            return ""
+    return valor if isinstance(valor, str) else ""
+
+
+def registro_do_travamento(pid, nome, quando=None):
+    """O travamento deste número e nome guardado pelo systemd-coredump, em JSON (os testes trocam esta função).
+    A janela parte da hora do próprio travamento ('quando', em segundos): o registro sai logo depois da mensagem do
+    núcleo, e um mais velho é de outro travamento com o mesmo número e nome."""
     filtro = [f"COREDUMP_PID={pid}"] + [f"COREDUMP_COMM={nome}"] * bool(nome)
-    # só a janela relida ao entrar: um registro mais velho é de outro travamento com o mesmo número e nome
-    return subprocess.run(["journalctl", "-b", "--since", "-12min", "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", *filtro],
+    janela = ["--since", f"@{int(quando) - 5}", "--until", f"@{int(quando) + 300}"] if quando else ["--since", "-12min"]
+    return subprocess.run(["journalctl", "-b", *janela, "-o", "json", "-n", "1", "--output-fields=COREDUMP_EXE", *filtro],
                           capture_output=True, text=True, timeout=3).stdout
 
 
-def executavel(pid, nome="", proc="/proc"):
+def executavel(pid, nome="", proc="/proc", quando=None):
     """O caminho do programa que travou: pelo /proc enquanto o núcleo ainda guarda o processo, ou pelo registro do
     systemd-coredump. O nome confere que é o mesmo processo (ao entrar, relemos 10 minutos de mensagens, e o número
     pode já ser de outro). "" se não der para saber."""
@@ -105,13 +117,10 @@ def executavel(pid, nome="", proc="/proc"):
     except OSError:
         pass
     try:
-        saida = registro_do_travamento(pid, nome)
-        exe = json.loads(saida.splitlines()[-1]).get("COREDUMP_EXE", "") if saida.strip() else ""
+        saida = registro_do_travamento(pid, nome, quando)
+        return texto_do_registro(json.loads(saida.splitlines()[-1]).get("COREDUMP_EXE")) if saida.strip() else ""
     except (OSError, subprocess.SubprocessError, ValueError, IndexError, AttributeError):
         return ""
-    if isinstance(exe, list):                  # o journal manda em bytes o que não é UTF-8
-        exe = bytes(exe).decode(errors="replace")
-    return exe if isinstance(exe, str) else ""
 
 
 class Saude:
@@ -133,9 +142,10 @@ class Saude:
         self.servicos_em = 0.0
         self.falhas = {}           # serviço -> (é do usuário?, motivo, nome da unidade para o systemctl)
         if escutar:
-            self.cmd = ["journalctl", "-b", "-f", "-o", "cat", "-n", "all" if ao_entrar else "0", "--since", "-10min",
-                        "_TRANSPORT=kernel", "+", "SYSLOG_IDENTIFIER=systemd-coredump"]
-            _escuta(self.cmd, self.linha_do_nucleo, rodando)
+            # em JSON: cada registro traz a própria hora e, o do systemd-coredump, o caminho do programa que travou
+            self.cmd = ["journalctl", "-b", "-f", "-o", "json", "-n", "all" if ao_entrar else "0", "--since", "-10min",
+                        "--output-fields=MESSAGE,COREDUMP_EXE", "_TRANSPORT=kernel", "+", "SYSLOG_IDENTIFIER=systemd-coredump"]
+            _escuta(self.cmd, self.registro_do_nucleo, rodando)
 
     # ------------------------------------------------------------ lista de problemas
     def marcar(self, nome, detalhe="", dura=None):
@@ -297,7 +307,19 @@ class Saude:
         self._estado("servico", bool(falhos), ", ".join(falhos))
 
     # ------------------------------------------------------------ acontecimentos
-    def linha_do_nucleo(self, linha):
+    def registro_do_nucleo(self, registro):
+        """Um registro do journal em JSON. A mensagem do systemd-coredump tem várias linhas (a pilha vem junto)."""
+        try:
+            e = json.loads(registro)
+            quando = int(e.get("__REALTIME_TIMESTAMP", 0)) / 1e6 or None
+        except (ValueError, TypeError, AttributeError):
+            return
+        exe = texto_do_registro(e.get("COREDUMP_EXE"))
+        for linha in texto_do_registro(e.get("MESSAGE")).splitlines():
+            self.linha_do_nucleo(linha, quando, exe)
+
+    def linha_do_nucleo(self, linha, quando=None, exe=""):
+        """'quando': a hora da mensagem; 'exe': o caminho do programa, se o próprio registro já disse."""
         if hasattr(self, "cmd"):
             self.cmd[6] = "0"                  # se o journalctl cair e voltar, não conta tudo outra vez
         for nome, padrao in NUCLEO:
@@ -311,7 +333,7 @@ class Saude:
             if nome == "programa" and achado.strip() in SONDAS | set(self.a.get("ignorar_programas", ())):
                 return
             pid = grupos.get("pid") or grupos.get("pid2")
-            if nome == "programa" and pid and executavel(pid, achado, self.proc).startswith(TEMPORARIAS):
+            if nome == "programa" and pid and (exe or executavel(pid, achado, self.proc, quando)).startswith(TEMPORARIAS):
                 return
             self.marcar(nome, achado, EVENTO_DURA)
             return
