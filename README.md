@@ -48,6 +48,11 @@ Tudo vem com um **tutorial passo a passo** no navegador, com fotos da placa e os
 
 O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X11 e no Wayland.
 
+<p align="center">
+<img src="docs/imagens/novidades-1.4.gif" alt="Animação das novidades da 1.4: °C e 47 graus, CPU e 23%, a temperatura de novo, o envelope com E-MAIL passando, e bAtErIA com a pilha esvaziando e 15%" width="430"><br>
+<sub>Novidades da 1.4: temperatura e uso da CPU revezando, e-mail novo e bateria fraca. Feito com os mesmos quadros gravados no Arduino.</sub>
+</p>
+
 | No computador | No display |
 |---|---|
 | Você está usando o computador | A temperatura do processador (o termômetro sobe, "°C" e o número) e o uso dele ("CPU" e a porcentagem), revezando: 10 s de um, 5 s do outro |
@@ -122,7 +127,7 @@ O tutorial abre em http://localhost:8188 (ou com `upson painel`). Ele se adapta 
 </tr>
 <tr>
 <td><img src="docs/imagens/tutorial-diagnostico.webp" alt="Página de diagnóstico com os bipes, o estado do computador e o histórico"><br><sub><b>Diagnóstico.</b> Como ler os bipes e o que está acontecendo agora.</sub></td>
-<td><img src="docs/imagens/tutorial-simulador.webp" alt="Simulador com o display desenhado e os botões das 56 animações"><br><sub><b>Simulador.</b> Todas as animações, antes de ligar um fio.</sub></td>
+<td><img src="docs/imagens/tutorial-simulador.webp" alt="Simulador com o display desenhado e os botões das 59 animações"><br><sub><b>Simulador.</b> Todas as animações, antes de ligar um fio.</sub></td>
 </tr>
 </table>
 
@@ -172,15 +177,7 @@ O pacote do Arch já traz tudo isso.
 
 ### Pelo pacote (Arch, Manjaro, BigLinux)
 
-O pacote `upson188` traz todas as dependências, o programa do Arduino já compilado e a regra do udev que libera a porta do Arduino para quem está na frente do computador. Pelo AUR:
-
-```sh
-yay -S upson188                           # ou: paru -S upson188
-upson gravar                              # com o Arduino na USB
-systemctl --user enable --now upson
-```
-
-Ou pelo PKGBUILD deste repositório:
+O pacote `upson188` traz todas as dependências, o programa do Arduino já compilado e a regra do udev que libera a porta do Arduino para quem está na frente do computador. Pelo PKGBUILD deste repositório:
 
 ```sh
 git clone https://github.com/ruscher/display-386-arduino.git
@@ -190,7 +187,9 @@ upson gravar                              # com o Arduino na USB
 systemctl --user enable --now upson
 ```
 
-Para atualizar: `yay -Syu` (ou `makepkg -si` de novo), depois `systemctl --user daemon-reload`, `systemctl --user restart upson` e, se o firmware mudou, `upson gravar`. Cada [release](https://github.com/ruscher/display-386-arduino/releases) também traz o `.hex` do firmware pronto, para gravar com o `avrdude` sem compilar nada.
+Quando o pacote estiver publicado no AUR, basta `yay -S upson188` (ou `paru -S upson188`), seguido do `upson gravar` e do `systemctl` acima.
+
+Para atualizar: `git pull` e `makepkg -si` de novo na pasta `pkgbuild` (ou `yay -Syu`, pelo AUR), depois `systemctl --user daemon-reload`, `systemctl --user restart upson` e, se o firmware mudou, `upson gravar`. Cada [release](https://github.com/ruscher/display-386-arduino/releases) também traz o `.hex` do firmware pronto, para gravar com o `avrdude` sem compilar nada.
 
 O programa fica em `/usr/share/upson188`. Para mudar as opções ou as músicas, `upson config editar` copia o `config.toml` e o `musicas.txt` para `~/.config/upson188/`, e essas cópias passam a valer. Músicas novas precisam do `avr-gcc` e da `avr-libc`, para o `upson gravar` recompilar.
 
@@ -677,7 +676,7 @@ A cada envio ao GitHub, a [CI](.github/workflows/testes.yml):
 
 1. Mude a versão em `servico/sobre.py`, no `Makefile` (`VERSION`) e no `pkgbuild/PKGBUILD` (`pkgver`, com `pkgrel=1`). O `teste_versao.py` confere.
 2. Conte o que mudou no `CHANGELOG.md`.
-3. Junte na `main` e crie a etiqueta `vX.Y.Z`: o PKGBUILD baixa o código dela, e o GitHub monta a release sozinho (`.github/workflows/release.yml`), com o texto do CHANGELOG e o `.hex` do firmware.
+3. Junte o PR na `main` e **só depois** crie a etiqueta `vX.Y.Z` sobre ela: o PKGBUILD baixa o código da etiqueta, e o GitHub monta a release sozinho (`.github/workflows/release.yml`), com o texto do CHANGELOG e o `.hex` do firmware. Antes de criar a etiqueta, `grep pkgver= pkgbuild/PKGBUILD` na `main` tem que mostrar a versão nova; etiqueta criada cedo demais aponta para o código antigo (apague com `git tag -d vX.Y.Z` e `git push origin :refs/tags/vX.Y.Z`).
 4. Atualize o AUR: `pkgbuild/publicar-aur.sh` confere, mostra o que mudou e pergunta antes de enviar.
 
 Mensagens do serviço: `journalctl --user -u upson -f`.
