@@ -2,6 +2,15 @@
 
 As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X para mudanças que pedem montar ou configurar de novo. O programa do Arduino (firmware) tem numeração própria. Quando o serviço passa a pedir um firmware mais novo, `upson gravar` grava o que veio junto.
 
+## 1.4.1 (22/12/2026)
+
+Só correções; o firmware continua o 4.7 (não precisa de `upson gravar`).
+
+- **Menos A3 falso:** o diagnóstico lê as mensagens do sistema com a hora de cada uma, e o registro de cada travamento já diz de onde o programa rodava. Um teste compilado em `/tmp` que travou nos minutos antes de você entrar não acusa mais o A3, mesmo que o programa já tenha fechado. Conferido com os travamentos guardados neste computador: os testes em `/tmp` saem, os de verdade (VSCodium, yad, python) continuam.
+- **Desligamento:** os 4 segundos que o desligamento espera pela música de encerramento contam desde o "bYE", e o "bYE" não é repetido.
+- **Releases:** refazer a release de uma versão antiga não a marca mais como a mais recente; o texto de instalação não promete o AUR antes de o pacote estar lá.
+- README e tutorial: o firmware mínimo é o 4.7.
+
 ## 1.4.0 (22/12/2026)
 
 - **Firmware 4.7**, com três animações novas. Depois de atualizar, rode `upson gravar`: o serviço não aceita mais o 4.6.

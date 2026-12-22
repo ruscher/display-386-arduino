@@ -60,7 +60,7 @@ jobs:
           cat >> notas.md <<NOTAS
 
           ---
-          **Instalar:** no Arch, Manjaro ou BigLinux, pelo AUR (\`yay -S upson188\`) ou pelo PKGBUILD da pasta \`pkgbuild/\`; em outra distribuição, \`./instalar.sh\`. O tutorial completo está no [README](https://github.com/ruscher/display-386-arduino/blob/$TAG/README.md).
+          **Instalar:** no Arch, Manjaro ou BigLinux, pelo PKGBUILD da pasta \`pkgbuild/\` (\`makepkg -si\`); em outra distribuição, \`./instalar.sh\`. O tutorial completo está no [README](https://github.com/ruscher/display-386-arduino/blob/$TAG/README.md).
 
           **Só o firmware $fw**, sem compilar: com o Arduino Uno na USB e o serviço parado (\`systemctl --user stop upson\`),
           \`\`\`
@@ -68,9 +68,12 @@ jobs:
           \`\`\`
           Esse .hex leva as músicas do \`musicas.txt\` original. Com músicas suas, use \`upson gravar\`.
           NOTAS
+          # só a versão mais nova fica como "Latest": refazer a release de uma tag antiga não a rouba
+          mais_nova="$(git tag -l 'v*' | sort -V | tail -n 1)"
+          ultima=false; [[ $TAG == "$mais_nova" ]] && ultima=true
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "UPSON 188 $versao" --notes-file notas.md
+            gh release edit "$TAG" --title "UPSON 188 $versao" --notes-file notas.md --latest="$ultima"
             gh release upload "$TAG" "$hex" --clobber
           else
-            gh release create "$TAG" --title "UPSON 188 $versao" --notes-file notas.md --verify-tag "$hex"
+            gh release create "$TAG" --title "UPSON 188 $versao" --notes-file notas.md --verify-tag --latest="$ultima" "$hex"
           fi

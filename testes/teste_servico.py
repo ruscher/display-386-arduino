@@ -438,6 +438,11 @@ try:
     confere("músicas gravadas diferentes: Bye sem música", Falso.pedidos == [bye], Falso.pedidos)
     Falso.musicas_id = None; c.eventos["desligar"] = "modem"; c.acordar(False); Falso.pedidos.clear(); t0 = time.monotonic(); c.despedir(desligando=True)
     confere("o modem como música de desligar: também espera (até o limite)", Falso.pedidos[-1] == f"S {c.musicas.index('modem')}" and time.monotonic() - t0 >= 0.3, Falso.pedidos)
+    # o prazo da despedida conta desde o Bye: se o envio demorar, a espera da música encurta, não soma
+    c.eventos["desligar"] = "encerramento"; c.acordar(False); Falso.pedidos.clear(); comando = c.display.comando
+    c.display.comando = lambda texto, repetir=True: (time.sleep(0.3) if texto == bye else None, comando(texto, repetir))[1]
+    t0 = time.monotonic(); c.despedir(desligando=True); durou = time.monotonic() - t0; c.display.comando = comando
+    confere("o prazo da despedida inclui o envio do Bye", Falso.pedidos == [bye, fecha] and durou < 0.55, (Falso.pedidos, durou))
     c.eventos["desligar"], upsond.DESPEDIDA_MAX = "encerramento", antes; c.acordar(False); c.fila = []
     # e-mail novo: envelope, "E-MAIL" e a música; vários seguidos, uma festa só; num filme, sem música
     class Fila_:

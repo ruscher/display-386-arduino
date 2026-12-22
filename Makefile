@@ -9,7 +9,7 @@
 #
 # Sem o pacote, ./instalar.sh instala tudo dentro desta pasta (sem sudo).
 
-VERSION    = 1.4.0
+VERSION    = 1.4.1
 PREFIX    ?= /usr
 BINDIR     = $(PREFIX)/bin
 DATADIR    = $(PREFIX)/share

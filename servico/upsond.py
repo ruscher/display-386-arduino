@@ -533,13 +533,13 @@ class Cerebro:
     def despedir(self, desligando=False):
         """Manda o "Bye" e não fala mais com o display. O Arduino passa o letreiro sozinho, mesmo com o computador já parando.
         Desligando ou reiniciando, toca a música de encerramento e segura o desligamento até ela acabar (no máximo 4 s)."""
-        ate = time.monotonic()
+        ate = inicio = time.monotonic()
         with self.envio:
             if not self.despedida:
                 self.despedida = True
-                self.display.comando(f"F {animacoes.NOMES.index('bye')}")      # o F cala o speaker: a música vem depois
-                nome, inicio = self.eventos.get("desligar"), time.monotonic()
-                # sem repetir: no desligamento não dá tempo de chamar e reiniciar a placa; o prazo conta desde o envio
+                # sem repetir: no desligamento não dá tempo de chamar e reiniciar a placa, e o prazo conta desde o Bye
+                self.display.comando(f"F {animacoes.NOMES.index('bye')}", repetir=False)   # o F cala o speaker: a música vem depois
+                nome = self.eventos.get("desligar")
                 if desligando and nome in self.musicas and self.display.conectado and self.musicas_gravadas() is not False \
                         and self.display.comando(f"S {self.musicas.index(nome)}", repetir=False) == "OK":
                     ate = inicio + min(self.duracoes.get(nome, DESPEDIDA_MAX), DESPEDIDA_MAX)
