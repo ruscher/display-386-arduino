@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Rafael Ruscher <rruscher@gmail.com>
 """Compila e controla o Arduino virtual (testes/virtual): o firmware de verdade, sem precisar da placa."""
 import json
+import select
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,9 @@ class Virtual:
     def __call__(self, texto):
         self.p.stdin.write(texto + "\n")
         self.p.stdin.flush()
+        if not select.select([self.p.stdout], [], [], 60)[0]:
+            self.fechar()                     # travado, ele seguraria a saída de quem chamou o teste
+            raise TimeoutError(f"o Arduino virtual parou de responder: {texto}")
         r = self.p.stdout.readline().strip()
         return json.loads(r) if r.startswith("{") else r
 

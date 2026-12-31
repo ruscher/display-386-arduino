@@ -216,7 +216,7 @@ confere("letreiro do tamanho máximo", cmd("= 60 0 " + "7F" * 48) == "OK" and al
 
 # ---- vigia: trava de propósito; ele reinicia, anota onde foi e não perde a calibração
 e = campos("!"); travadas = int(e["travadas"]); confere("saúde", 3500 < int(e["usb"]) < 5600 and int(e["usbmin"]) <= int(e["usb"]) + 60, e)
-confere("trava de propósito", cmd("! 9") == "OK"); inicio = hora()
+inicio = hora(); confere("trava de propósito", cmd("! 9") == "OK")
 s.timeout = 4; l = s.readline().decode(errors="replace").strip(); s.timeout = 2
 confere("o vigia reinicia em menos de 3 s", l.startswith("OK UPSON188 4.") and hora() - inicio < 3, (l, hora() - inicio))
 e = campos("!"); confere("e sabe contar o que houve", e["causa"] == "travou" and int(e["travadas"]) == travadas + 1 and e["onde"] == "1" and e["comando"] == str(ord("!")) and int(e["ligado"]) < 3, e)
