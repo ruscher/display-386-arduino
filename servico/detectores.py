@@ -36,8 +36,8 @@ TRANSFERENCIA_MIN = 20 * 1024 * 1024     # arquivos menores terminam antes de da
 
 # ------------------------------------------------------------------ jogos
 # estão na categoria Jogos, mas são lojas, ou são só o intérprete que abre o jogo
-NAO_E_JOGO = {"steam", "lutris", "heroic", "itch", "bottles", "gamescope", "gamemoderun", "mangohud", "protonup-qt", "flatpak", "snap",
-              "env", "sh", "bash", "python", "python3", "java", "wine", "xdg-open", "gjs", "mono", "dosbox-staging"}
+NAO_E_JOGO = {"steam", "lutris", "heroic", "itch", "bottles", "big-remote-play", "gamescope", "gamemoderun", "mangohud", "protonup-qt",
+              "flatpak", "snap", "env", "sh", "bash", "python", "python3", "java", "wine", "xdg-open", "gjs", "mono", "dosbox-staging"}
 PASTA_DE_JOGO = re.compile(r"/steamapps/common/|SteamLaunch|net\.minecraft|/(Games|Jogos|GOG Games|Heroic)/.*\.exe$", re.I)
 
 
