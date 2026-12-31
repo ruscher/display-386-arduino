@@ -4,12 +4,12 @@
 # Display UPSON 188 + Arduino Uno: o que o pacote upson188 instala.
 #
 #   make NUCLEO=/caminho/do/ArduinoCore-avr    compila o programa do Arduino (firmware/build/upson188.hex)
-#   make check                                 testes (os mesmos da CI)
+#   make -j6 -O check                          testes (os mesmos da CI), todos ao mesmo tempo
 #   make install DESTDIR=...                   instala
 #
 # Sem o pacote, ./instalar.sh instala tudo dentro desta pasta (sem sudo).
 
-VERSION    = 1.4.2
+VERSION    = 1.5.0
 PREFIX    ?= /usr
 BINDIR     = $(PREFIX)/bin
 DATADIR    = $(PREFIX)/share
@@ -24,17 +24,19 @@ INSTALL      = install
 INSTALL_BIN  = $(INSTALL) -Dm755
 INSTALL_DATA = $(INSTALL) -Dm644
 HEX          = firmware/build/upson188.hex
+TESTES       = versao musicas diagnostico desempenho reconexao firmware
 
-.PHONY: all check install clean
+.PHONY: all check $(TESTES:%=check-%) install clean
 
 all: $(HEX)
 
 $(HEX): firmware/Makefile firmware/upson188/upson188.ino firmware/upson188/animacoes.h firmware/upson188/musicas.h
 	$(MAKE) -C firmware CORE="$(abspath $(NUCLEO))"
 
-check:
-	cd testes && $(PYTHON) teste_versao.py && $(PYTHON) teste_musicas.py && $(PYTHON) teste_diagnostico.py && $(PYTHON) teste_desempenho.py && \
-		$(PYTHON) teste_reconexao.py && $(PYTHON) teste_firmware.py
+check: $(TESTES:%=check-%)
+
+$(TESTES:%=check-%): check-%:
+	cd testes && $(PYTHON) teste_$*.py
 
 install: $(HEX)
 	for f in servico/*.py; do $(INSTALL_DATA) $$f $(DESTDIR)$(PKGDATADIR)/$$f || exit 1; done

@@ -14,12 +14,15 @@ FIOS = {2: 9, 3: 3, 4: 14, 5: 0, 6: 12, 7: 7, 8: 5, 11: 11, 12: 1, 13: 13, 14: 8
 
 
 class Virtual:
-    def __init__(self):
+    """passo=True: o relógio é o do Arduino virtual, e só anda com dorme() ou um comando pela serial. Um minuto dele leva
+    um ou dois segundos, e um computador lento ou ocupado não muda o resultado."""
+
+    def __init__(self, passo=False):
         self.tmp = tempfile.TemporaryDirectory()
         exe = Path(self.tmp.name) / "virtual"
         subprocess.run(["g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter", "-I", RAIZ / "testes/virtual",
                         "-I", RAIZ / "firmware/upson188", RAIZ / "testes/virtual/virtual.cpp", "-o", exe, "-lutil"], check=True)
-        self.p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen([exe, *["--passo"] * passo], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.porta = self.p.stdout.readline().strip()
 
     def __call__(self, texto):
@@ -27,6 +30,12 @@ class Virtual:
         self.p.stdin.flush()
         r = self.p.stdout.readline().strip()
         return json.loads(r) if r.startswith("{") else r
+
+    def dorme(self, segundos):
+        self(f"espera {segundos}")
+
+    def hora(self):
+        return self("espera 0")["t"]
 
     def fechar(self):
         self.p.kill()

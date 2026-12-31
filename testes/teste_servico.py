@@ -21,7 +21,8 @@ RAIZ, PORTA = Path(__file__).resolve().parent.parent, 8199
 os.environ.pop("NO_AT_BRIDGE", None)
 os.environ["UPSON_VE_TESTES"] = "1"     # o serviço testado vê as janelas marcadas; o da sua sessão, não
 # o config.toml e o musicas.txt são os da cópia de teste, nunca os do usuário (~/.config/upson188)
-os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="upson-sem-config-")
+SEM_CONFIG = tempfile.TemporaryDirectory(prefix="upson-sem-config-")
+os.environ["XDG_CONFIG_HOME"] = SEM_CONFIG.name
 falhas = total = 0
 
 

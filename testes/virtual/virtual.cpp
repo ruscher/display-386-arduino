@@ -11,7 +11,10 @@
      usb MV            tensao da USB                   desligar         tira e poe a energia
      erro PINO 0|1|2   fio certo / no terra comum da placa (unido aos outros errados) / solto
      som ARQUIVO|som   grava (ou para de gravar) o sinal do speaker: um float por pulso de 62,5 kHz, de -1 a 1 (D9 - D10)
-     medir             zera o pico e responde em JSON: {"pico_ma", "acima_ms" (mais longo acima de 40 mA), "eeprom" (bytes gravados), "barrinhas_ma", "speaker_ma", "t"}         */
+     espera SEG        com "--passo": avanca SEG segundos do relogio virtual e responde a hora dele em JSON: {"t"}
+     medir             zera o pico e responde em JSON: {"pico_ma", "acima_ms" (mais longo acima de 40 mA), "eeprom" (bytes gravados), "barrinhas_ma", "speaker_ma", "t"}
+   Normalmente anda junto com o relogio de verdade. Com "--passo" o tempo so anda quando pedem (espera, ou um comando
+   pela serial), o mais depressa que o computador consegue e sempre igual.         */
 #include <Arduino.h>
 #include <EEPROM.h>
 #include <avr/wdt.h>
@@ -160,6 +163,7 @@ void digitalWrite(uint8_t p, uint8_t v) {
 long random(long n) { return rand() % n; } void randomSeed(unsigned long s) { srand(s); }
 
 int mestre = -1, escravo = -1; std::string chegou;
+bool passo = false, esperando = false; uint64_t ate = 0;      // --passo: ate onde o relogio virtual pode andar
 int SerialFalsa::available() { return chegou.size(); }
 int SerialFalsa::read() { const uint8_t c = chegou[0]; chegou.erase(0, 1); return c; }
 void SerialFalsa::escreve(const std::string& s) { if (write(mestre, s.data(), s.size()) < 0) {} }
@@ -182,6 +186,7 @@ void comando(const std::string& l) {
     if (gravandoSom) fclose(gravandoSom);
     gravandoSom = v[0] ? fopen(v, "wb") : nullptr; proxSom = agora;
   }
+  else if (k == "espera") { ate = agora + uint64_t(max(0.0, atof(v)) * 16e6); esperando = true; return; }
   else if (k == "reiniciar") longjmp(inicio, 1);
   else if (k == "desligar") { memset((void*)&caixa, 0x5A, sizeof caixa); longjmp(inicio, 1); }
   else if (k == "medir") {
@@ -194,7 +199,8 @@ void comando(const std::string& l) {
   printf("ok\n"); fflush(stdout);
 }
 
-int main() {
+int main(int argc, char** argv) {
+  passo = argc > 1 && std::string(argv[1]) == "--passo";
   char nome[128]; termios tio; cfmakeraw(&tio); tio.c_cflag |= CS8 | CREAD; tio.c_cc[VMIN] = 1;
   if (openpty(&mestre, &escravo, nome, &tio, nullptr)) { perror("openpty"); return 1; }
   fcntl(mestre, F_SETFL, O_NONBLOCK);
@@ -210,15 +216,21 @@ int main() {
   }
   setup();
   for (;;) {
+    if (passo && agora >= ate) {
+      if (esperando) { esperando = false; printf("{\"t\": %.6f}\n", agora / 16e6); fflush(stdout); }
+      pollfd f[2] = {{0, POLLIN, 0}, {mestre, POLLIN, 0}}; poll(f, 2, -1);
+    }
     char b[256]; ssize_t n = read(mestre, b, sizeof b);
-    if (n > 0) chegou.append(b, n);
+    if (n > 0) { chegou.append(b, n); ate = max(ate, agora + 80000); }      // 5 ms para ler e responder
     pollfd f{0, POLLIN, 0};
     if (poll(&f, 1, 0) > 0) {
       n = read(0, b, sizeof b); if (n <= 0) return 0;      // quem nos abriu terminou
       ent.append(b, n);
       for (size_t i; (i = ent.find('\n')) != std::string::npos;) { const std::string l = ent.substr(0, i); ent.erase(0, i + 1); comando(l); }
     }
+    if (passo && agora >= ate) continue;
     for (int i = 0; i < 10; i++) { loop(); avancaTempo(1600); }        // ~100 us por volta
+    if (passo) continue;
     timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
     const double real = (t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9, adiante = agora / 16e6 - real;
     if (adiante > 0.001) usleep(adiante * 1e6);

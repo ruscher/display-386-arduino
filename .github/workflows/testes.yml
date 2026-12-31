@@ -21,8 +21,10 @@ jobs:
     name: Firmware compila e arquivos gerados em dia
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.12"
       - name: arduino-cli
@@ -31,7 +33,7 @@ jobs:
           echo "$CLI_SHA  cli.tgz" | sha256sum -c
           mkdir -p "$RUNNER_TEMP/bin" && tar -xzf cli.tgz -C "$RUNNER_TEMP/bin" arduino-cli && rm cli.tgz
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v5
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: ~/.arduino15
           key: arduino-${{ env.NUCLEO }}
@@ -49,25 +51,24 @@ jobs:
     name: Testes sem sessão gráfica
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.12"
       - run: pip install pyserial==3.5
-      - run: python testes/teste_versao.py
-      - run: python testes/teste_musicas.py
-      - run: python testes/teste_diagnostico.py
-      - run: python testes/teste_desempenho.py
-      - run: python testes/teste_reconexao.py
-      - name: teste_firmware.py (Arduino virtual)
-        run: python testes/teste_firmware.py
+      - name: make check (o firmware roda no Arduino virtual)
+        run: make -j6 -O check PYTHON=python
 
   linters:
     name: Linters
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
         with:
           python-version: "3.12"
       - run: pip install ruff==0.17.8
@@ -75,7 +76,7 @@ jobs:
         run: ruff check --no-cache --select F,E9,B006,B008,PLE servico bin/upson testes
       - name: Shell
         run: |
-          shellcheck *.sh pkgbuild/upson188.install pkgbuild/publicar-aur.sh
+          shellcheck ./*.sh pkgbuild/upson188.install pkgbuild/publicar-aur.sh
           shellcheck -s bash -e SC2034,SC2154,SC2164 pkgbuild/PKGBUILD
 
   pacote:
@@ -88,8 +89,9 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git namcap avr-gcc avr-libc python python-pyserial python-xlib \
             python-gobject at-spi2-core libpulse glib2 systemd avrdude xdg-utils bash
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: makepkg (com o check)
         run: |
