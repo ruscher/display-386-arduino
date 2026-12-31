@@ -26,6 +26,8 @@ def acha(arquivo, padrao):
 
 confere("Makefile", acha("Makefile", r"^VERSION\s*=\s*(\S+)") == sobre.VERSAO, acha("Makefile", r"^VERSION\s*=\s*(\S+)"))
 confere("PKGBUILD", acha("pkgbuild/PKGBUILD", r"^pkgver=(\S+)") == sobre.VERSAO, acha("pkgbuild/PKGBUILD", r"^pkgver=(\S+)"))
+leiame = (RAIZ / "README.md").read_text()
+confere("README: os links do pacote", set(re.findall(r"(?:download/v|upson188-)(\d+\.\d+\.\d+)", leiame)) == {sobre.VERSAO}, sobre.VERSAO)
 confere("versão no formato X.Y.Z", re.fullmatch(r"\d+\.\d+\.\d+", sobre.VERSAO) is not None, sobre.VERSAO)
 ino = acha("firmware/upson188/upson188.ino", r'^#define VERSAO "([^"]+)"')
 # sobre.FIRMWARE é o mínimo que o serviço aceita (mesma versão principal, secundária igual ou maior)

@@ -7,7 +7,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()      # nunca o musicas.txt do usuário
+SEM_CONFIG = tempfile.TemporaryDirectory(prefix="upson-sem-config-")
+os.environ["XDG_CONFIG_HOME"] = SEM_CONFIG.name      # nunca o musicas.txt do usuário
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "servico"))
 import musicas  # noqa: E402

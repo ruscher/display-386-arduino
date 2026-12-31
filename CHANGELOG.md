@@ -2,6 +2,17 @@
 
 As versões seguem o formato X.Y.Z: Z para correções, Y para novidades e X para mudanças que pedem montar ou configurar de novo. O programa do Arduino (firmware) tem numeração própria. Quando o serviço passa a pedir um firmware mais novo, `upson gravar` grava o que veio junto.
 
+## 1.5.0 (31/12/2026)
+
+O firmware continua o 4.7 (não precisa de `upson gravar`). Melhorias de Rafael Ruscher (rruscher@gmail.com).
+
+- **Pacote pronto em cada release:** o `upson188-*.pkg.tar.zst` para o `sudo pacman -U`, sem compilar nada, com o `SHA256SUMS` para conferir.
+- **Correção: o `makepkg -si` podia terminar sem instalar.** Os testes do pacote levavam mais de 6 minutos num computador lento. A senha do `sudo` vencia, o pedido novo aparecia sem ninguém por perto, e 5 minutos depois ele desistia: o pacote ficava pronto na pasta, e o `upson` não existia. Agora os testes rodam juntos.
+- **Correção: o display ficava preso em "1UP" com o Big Remote Play aberto.** Ele está na categoria Jogos, mas é só quem abre os jogos, como a Steam, e fica aberto o tempo todo: a temperatura, o uso do processador e a música não apareciam mais.
+- **Testes do firmware de 4 minutos para 4 segundos:** o Arduino virtual ganhou um relógio próprio, que anda na velocidade do computador. São as mesmas 614 conferências, e um computador ocupado não muda mais o resultado.
+- Os testes não deixam mais pastas `upson-sem-config-*` em `/tmp`.
+- **README:** instalação em 3 passos, dependências uma a uma, como atualizar e remover, o que fazer quando o `upson` não é encontrado, números do projeto e prints com a placa de verdade.
+
 ## 1.4.2 (22/12/2026)
 
 Só correções; o firmware continua o 4.7 (não precisa de `upson gravar`). Achadas numa revisão independente do código da 1.4 e no registro do serviço.

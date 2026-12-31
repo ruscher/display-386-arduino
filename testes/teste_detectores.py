@@ -123,7 +123,15 @@ with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:
     x = d.Processos(jogos={"jogo-teste"}); x.ler(); confere("jogo aberto", x.jogando)
     d._Cache.ate = {}; x = d.Processos(); x.ler(); confere("detecção de jogos desligada", not x.jogando); d._Cache.ate = {}
     k.kill(); k.wait()
-confere("loja não é jogo", not d.jogos_instalados() & {"steam", "lutris"}, d.jogos_instalados())
+with tempfile.TemporaryDirectory() as menu:
+    os.mkdir(f"{menu}/applications")
+    for prog in ("steam", "lutris", "big-remote-play", "jogo-teste"):
+        Path(f"{menu}/applications/{prog}.desktop").write_text(f"[Desktop Entry]\nExec={prog} %U\nCategories=Game;\n")
+    antes = os.environ.get("XDG_DATA_DIRS"); os.environ["XDG_DATA_DIRS"] = menu
+    achados = d.jogos_instalados() & {"steam", "lutris", "big-remote-play", "jogo-teste"}
+    if antes is None: del os.environ["XDG_DATA_DIRS"]
+    else: os.environ["XDG_DATA_DIRS"] = antes
+confere("loja e lançador não são jogo", achados == {"jogo-teste"}, achados)
 d._Cache.ate = {}
 
 # ---- sinais do sistema

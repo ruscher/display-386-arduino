@@ -1,6 +1,7 @@
-# A cada tag vX.Y.Z: compila o firmware e publica a release no GitHub, com o texto do CHANGELOG.md e o .hex pronto
-# para gravar sem compilar nada. Para uma tag antiga: Actions > Release > Run workflow, com a tag (ou
-# gh workflow run release.yml -f tag=v1.0.0). Rodar de novo substitui o .hex e o texto.
+# A cada tag vX.Y.Z: monta o pacote do Arch, compila o firmware e publica a release no GitHub, com o texto do
+# CHANGELOG.md, o pacote pronto para o pacman, o .hex para gravar sem compilar nada e o SHA256SUMS. Para uma tag
+# antiga: Actions > Release > Run workflow, com a tag (ou gh workflow run release.yml -f tag=v1.0.0). Rodar de novo
+# substitui os arquivos e o texto.
 name: Release
 
 on:
@@ -13,7 +14,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CLI_VERSAO: 1.6.0
@@ -22,12 +23,42 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  release:
-    name: Release com o firmware
+  pacote:
+    name: Pacote do Arch
     runs-on: ubuntu-24.04
+    container: archlinux:base-devel
     steps:
-      - uses: actions/checkout@v5
+      - name: Dependências do PKGBUILD
+        run: |
+          pacman -Syu --noconfirm --needed git avr-gcc avr-libc python python-pyserial python-xlib \
+            python-gobject at-spi2-core libpulse glib2 systemd avrdude xdg-utils bash
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
         with:
+          persist-credentials: false
+          ref: refs/tags/${{ env.TAG }}
+      # o PKGBUILD da tag baixa a própria tag: é o mesmo pacote de quem roda o makepkg em casa
+      - name: makepkg (com o check)
+        run: |
+          useradd -m construtor
+          chown -R construtor "$GITHUB_WORKSPACE"
+          cd pkgbuild
+          sudo -u construtor env PACKAGER="Rafael Ruscher <rruscher@gmail.com>" makepkg --noconfirm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: pacote
+          path: pkgbuild/upson188-*.pkg.tar.zst
+          if-no-files-found: error
+
+  release:
+    name: Release com o pacote e o firmware
+    needs: pacote
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
           ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
       - name: arduino-cli
@@ -36,13 +67,13 @@ jobs:
           echo "$CLI_SHA  cli.tgz" | sha256sum -c
           mkdir -p "$RUNNER_TEMP/bin" && tar -xzf cli.tgz -C "$RUNNER_TEMP/bin" arduino-cli && rm cli.tgz
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v5
-        with:
-          path: ~/.arduino15
-          key: arduino-${{ env.NUCLEO }}
       - run: arduino-cli core update-index && arduino-cli core install "$NUCLEO"
       - name: Compila
         run: arduino-cli compile -b arduino:avr:uno --output-dir "$RUNNER_TEMP/build" firmware/upson188
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: pacote
+          path: ${{ runner.temp }}/pacote
       - name: Monta e publica
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,6 +82,9 @@ jobs:
           fw="$(sed -n 's/^#define VERSAO "\(.*\)"/\1/p' firmware/upson188/upson188.ino)"
           hex="upson188-firmware-$fw.hex"
           cp "$RUNNER_TEMP/build/upson188.ino.hex" "$hex"
+          cp "$RUNNER_TEMP"/pacote/upson188-*.pkg.tar.zst .
+          pacote="$(echo upson188-*.pkg.tar.zst)"
+          sha256sum "$pacote" "$hex" > SHA256SUMS
           # o texto da versão no CHANGELOG da tag; as tags de antes dele usam o da main
           secao() { awk -v v="$versao" '$0 ~ "^## " v " " {f=1; next} f && /^## / {exit} f' "$1"; }
           git show origin/main:CHANGELOG.md > main.md 2>/dev/null || : > main.md
@@ -60,7 +94,14 @@ jobs:
           cat >> notas.md <<NOTAS
 
           ---
-          **Instalar:** no Arch, Manjaro ou BigLinux, pelo PKGBUILD da pasta \`pkgbuild/\` (\`makepkg -si\`); em outra distribuição, \`./instalar.sh\`. O tutorial completo está no [README](https://github.com/ruscher/display-386-arduino/blob/$TAG/README.md).
+          **Instalar** no Arch, Manjaro ou BigLinux:
+          \`\`\`
+          curl -fLO https://github.com/ruscher/display-386-arduino/releases/download/$TAG/$pacote
+          sudo pacman -U $pacote
+          upson gravar                              # com o Arduino na USB
+          systemctl --user enable --now upson
+          \`\`\`
+          Em outra distribuição, \`./instalar.sh\`. O tutorial completo está no [README](https://github.com/ruscher/display-386-arduino/blob/$TAG/README.md).
 
           **Só o firmware $fw**, sem compilar: com o Arduino Uno na USB e o serviço parado (\`systemctl --user stop upson\`),
           \`\`\`
@@ -73,7 +114,7 @@ jobs:
           ultima=false; [[ $TAG == "$mais_nova" ]] && ultima=true
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "UPSON 188 $versao" --notes-file notas.md --latest="$ultima"
-            gh release upload "$TAG" "$hex" --clobber
+            gh release upload "$TAG" "$pacote" "$hex" SHA256SUMS --clobber
           else
-            gh release create "$TAG" --title "UPSON 188 $versao" --notes-file notas.md --verify-tag --latest="$ultima" "$hex"
+            gh release create "$TAG" --title "UPSON 188 $versao" --notes-file notas.md --verify-tag --latest="$ultima" "$pacote" "$hex" SHA256SUMS
           fi
