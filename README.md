@@ -6,7 +6,8 @@
 
 [![Testes](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml/badge.svg)](https://github.com/ruscher/display-386-arduino/actions/workflows/testes.yml)
 [![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
-[![Versão 1.4.2](https://img.shields.io/badge/vers%C3%A3o-1.4.2-0b6b45)](CHANGELOG.md)
+[![Versão 1.5.0](https://img.shields.io/badge/vers%C3%A3o-1.5.0-0b6b45)](CHANGELOG.md)
+[![Baixar o pacote](https://img.shields.io/badge/%F0%9F%93%A6%20baixar-pacote%20pronto-1793d1)](https://github.com/ruscher/display-386-arduino/releases/latest)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3-00979d?logo=arduino&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-X11%20e%20Wayland-fcc624?logo=linux&logoColor=black)
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)
@@ -23,28 +24,45 @@ Também faz o **diagnóstico do computador** no estilo dos bipes das placas-mãe
 
 Tudo vem com um **tutorial passo a passo** no navegador, com fotos da placa e os fios desenhados por cima, uma ponta de prova para achar os pinos, calibração com cliques e um simulador.
 
+> [!TIP]
+> **Com pressa?** Ligue o Arduino na USB e siga a [instalação em 3 passos](#-instalação). O pacote já vem pronto: não precisa compilar nada.
+
 > [!NOTE]
-> **Novidades da 1.4:** músicas de abertura e de encerramento, no clima das do Windows XP; o uso do processador revezando com a temperatura; e-mail novo e bateria fraca com animação e som; e os programas de teste em `/tmp` não acusam mais o A3. Atualizou? Rode `upson gravar` (firmware 4.7). Veja o [histórico de versões](CHANGELOG.md).
+> **Novidades da 1.5:** o pacote pronto para baixar em cada [release](https://github.com/ruscher/display-386-arduino/releases/latest), e o `makepkg -si`, que levava mais de 6 minutos num computador lento e podia terminar sem instalar, agora leva perto de 1. O firmware continua o 4.7: quem já o gravou não precisa regravar. Veja o [histórico de versões](CHANGELOG.md).
 
-## Sumário
+## 🗂 Sumário
 
-- [O que ele faz](#o-que-ele-faz)
-- [Prints do tutorial](#prints-do-tutorial)
-- [Do que precisa](#do-que-precisa)
-- [Instalação](#instalação)
-- [Tutorial de montagem](#tutorial-de-montagem)
-- [Uso pelo terminal](#uso-pelo-terminal)
-- [Configuração](#configuração)
-- [Diagnóstico: códigos e bipes](#diagnóstico-códigos-e-bipes)
-- [Dados técnicos](#dados-técnicos)
-- [Problemas comuns](#problemas-comuns)
-- [Limites](#limites)
-- [Desenvolvimento](#desenvolvimento)
-- [Créditos](#créditos)
-- [Licença](#licença)
-- [Histórico de versões](CHANGELOG.md)
+- 📊 [Em números](#-em-números)
+- ✨ [O que ele faz](#-o-que-ele-faz)
+- 📸 [Prints](#-prints)
+- 🧩 [Do que precisa](#-do-que-precisa)
+- 📦 [Instalação](#-instalação)
+- 🔧 [Tutorial de montagem](#-tutorial-de-montagem)
+- 💻 [Uso pelo terminal](#-uso-pelo-terminal)
+- 🎨 [Configuração](#-configuração)
+- 🩺 [Diagnóstico: códigos e bipes](#-diagnóstico-códigos-e-bipes)
+- 📐 [Dados técnicos](#-dados-técnicos)
+- 🆘 [Problemas comuns](#-problemas-comuns)
+- 🚧 [Limites](#-limites)
+- 🧪 [Desenvolvimento](#-desenvolvimento)
+- 🙌 [Créditos](#-créditos)
+- 📄 [Licença](#-licença)
+- 📜 [Histórico de versões](CHANGELOG.md)
 
-## O que ele faz
+## 📊 Em números
+
+| | |
+|---|---|
+| 🎬 Animações | **59**, com 707 quadros |
+| 🎵 Músicas | **11**, mais o modem discado sintetizado na hora |
+| 🩺 Códigos de diagnóstico | **15** (7 falhas graves e 8 alertas), cada um com os seus bipes |
+| 🔌 Fios das barrinhas | **15**, em qualquer ordem: a calibração descobre qual é qual |
+| 🧠 Firmware | **4.7**: cerca de 22 KB dos 32 KB de flash e 606 bytes dos 2 KB de RAM do Uno |
+| 🪶 Serviço | cerca de **32 MB** de memória, medidos em um Celeron 847 de 1,1 GHz |
+| 🖥 Sessões | X11 e Wayland |
+| 🧪 Testes automáticos | mais de **790** conferências a cada envio, 614 delas do firmware em um Arduino virtual |
+
+## ✨ O que ele faz
 
 O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X11 e no Wayland.
 
@@ -63,7 +81,7 @@ O serviço `upson` inicia junto com a sessão e faz tudo sozinho. Funciona no X1
 | Download, instalação, cópia, barra de progresso ou "aguarde" | A barra indo de um lado para o outro, alternando com o percentual quando ele é conhecido |
 | A tarefa termina | "ConCLUIdo", uma carinha feliz e o **Tema da Vitória** no speaker. Download cancelado não comemora |
 | Liga e está tudo em ordem | "TUDO OK" e um bipe curto, como nas placas-mãe antigas |
-| Algum problema | Um código, o mesmo número de bipes e o nome do problema ([lista](#diagnóstico-códigos-e-bipes)) |
+| Algum problema | Um código, o mesmo número de bipes e o nome do problema ([lista](#-diagnóstico-códigos-e-bipes)) |
 | Processador a 80 °C ou mais | "WARNING TEMPERATURA ALTA" com Thriller; depois, fogo e a temperatura piscando |
 | Música tocando | Barras que acompanham o som de verdade: canal esquerdo na dezena, direito na unidade, e o "1" nas batidas |
 | Jogo aberto | "1UP" e uma partida de pingue-pongue |
@@ -108,7 +126,10 @@ Os letreiros do show trazem o nome do **seu** sistema, tirado do `/etc/os-releas
 
 Sem o serviço, o Arduino não fica parado: depois de 15 segundos sem notícias do computador, ele assume sozinho com o show de animações.
 
-## Prints do tutorial
+## 📸 Prints
+
+<p align="center"><img src="docs/imagens/painel-ao-vivo.webp" alt="Página Diagnóstico com o Arduino conectado e calibrado: nenhum problema, processador a 55 °C, USB em 5,0 V e nunca travou" width="760"><br>
+<sub>O painel conversando com a placa de verdade: problemas, temperatura e a saúde do Arduino.</sub></p>
 
 O tutorial abre em http://localhost:8188 (ou com `upson painel`). Ele se adapta ao que você tem em mãos: protoboard grande ou mini, com ou sem resistores.
 
@@ -131,7 +152,7 @@ O tutorial abre em http://localhost:8188 (ou com `upson painel`). Ele se adapta 
 </tr>
 </table>
 
-## Do que precisa
+## 🧩 Do que precisa
 
 ### Peças
 
@@ -173,27 +194,87 @@ O tutorial abre em http://localhost:8188 (ou com `upson painel`). Ele se adapta 
 
 O pacote do Arch já traz tudo isso.
 
-## Instalação
+## 📦 Instalação
 
-### Pelo pacote (Arch, Manjaro, BigLinux)
+### 🚀 Pacote pronto (Arch, Manjaro, BigLinux)
 
-O pacote `upson188` traz todas as dependências, o programa do Arduino já compilado e a regra do udev que libera a porta do Arduino para quem está na frente do computador. Pelo PKGBUILD deste repositório:
+O pacote `upson188` traz tudo: o serviço, o programa do Arduino já compilado e a regra do udev que libera a porta do Arduino para quem está na frente do computador. As dependências vêm junto, dos repositórios da distribuição.
+
+**1. Baixe e instale**
+
+```sh
+curl -fLO https://github.com/ruscher/display-386-arduino/releases/download/v1.5.0/upson188-1.5.0-1-any.pkg.tar.zst
+sudo pacman -U upson188-1.5.0-1-any.pkg.tar.zst
+```
+
+**2. Grave o Arduino**, com ele na USB (leva uns 10 segundos)
+
+```sh
+upson gravar
+```
+
+**3. Ligue o serviço**, que passa a iniciar junto com a sua sessão
+
+```sh
+systemctl --user enable --now upson
+```
+
+Confira com `upson status` e abra o tutorial com `upson painel`.
+
+<p align="center"><img src="docs/imagens/terminal-status.webp" alt="Terminal com a resposta do upson status e do upson diagnostico: Arduino conectado, calibração feita, nenhum problema encontrado" width="760"><br>
+<sub>Em um computador de verdade, com o display ligado.</sub></p>
+
+> [!TIP]
+> Cada [release](https://github.com/ruscher/display-386-arduino/releases) traz também o `SHA256SUMS`, para conferir o que baixou (`sha256sum -c --ignore-missing SHA256SUMS`), e o `.hex` do firmware, para gravar só com o `avrdude`.
+
+### 🛠 Pelo PKGBUILD
+
+O mesmo pacote, montado no seu computador. O `makepkg` instala o que falta para compilar e roda os testes:
 
 ```sh
 git clone https://github.com/ruscher/display-386-arduino.git
 cd display-386-arduino/pkgbuild
-makepkg -si
-upson gravar                              # com o Arduino na USB
-systemctl --user enable --now upson
+makepkg -si && upson gravar && systemctl --user enable --now upson
 ```
 
-Quando o pacote estiver publicado no AUR, basta `yay -S upson188` (ou `paru -S upson188`), seguido do `upson gravar` e do `systemctl` acima.
+> [!IMPORTANT]
+> O `makepkg -si` pode pedir a senha **duas vezes**: no começo, para as dependências, e no fim, para instalar. Se ninguém responder em 5 minutos, o `sudo` desiste, e o pacote fica pronto mas **não instalado**. Nesse caso, basta `makepkg -i`, na mesma pasta.
 
-Para atualizar: `git pull` e `makepkg -si` de novo na pasta `pkgbuild` (ou `yay -Syu`, pelo AUR), depois `systemctl --user daemon-reload`, `systemctl --user restart upson` e, se o firmware mudou, `upson gravar`. Cada [release](https://github.com/ruscher/display-386-arduino/releases) também traz o `.hex` do firmware pronto, para gravar com o `avrdude` sem compilar nada.
+<details>
+<summary><b>As dependências, uma a uma</b></summary>
+
+| Pacote | Para quê |
+|---|---|
+| `python` (3.12+) | O serviço e o comando `upson` |
+| `python-pyserial` | A conversa com o Arduino |
+| `python-xlib` | Janelas, inatividade e tela cheia no X11 |
+| `python-gobject`, `at-spi2-core` | Barras de progresso dentro das janelas |
+| `libpulse` | `pactl` e `parec`: música, filmes, microfone e volume |
+| `glib2` | O aviso na tela ao apertar o botão turbo |
+| `systemd` | O serviço do usuário, desligar, suspender e o diagnóstico |
+| `avrdude` | `upson gravar` |
+| `xdg-utils` | `upson painel` |
+| `bash` | O script de gravação |
+| `power-profiles-daemon` (opcional) | O botão turbo mudando o desempenho |
+| `avr-gcc`, `avr-libc` (opcionais) | Recompilar o firmware com outras músicas |
+| `git`, `avr-gcc`, `avr-libc`, `gcc` | Só para montar o pacote e rodar os testes |
+
+</details>
+
+### 🔄 Atualizar e remover
+
+| Para | Faça |
+|---|---|
+| Atualizar | Instale o pacote da versão nova do mesmo jeito (ou `git pull` e `makepkg -si`), depois `systemctl --user daemon-reload` e `systemctl --user restart upson`. Se o firmware mudou, `upson gravar` |
+| Remover | `systemctl --user disable --now upson` e `sudo pacman -Rs upson188` |
+
+Quando o pacote estiver publicado no AUR, bastará `yay -S upson188` (ou `paru -S upson188`), seguido dos passos 2 e 3.
+
+### 🎵 Opções e músicas suas
 
 O programa fica em `/usr/share/upson188`. Para mudar as opções ou as músicas, `upson config editar` copia o `config.toml` e o `musicas.txt` para `~/.config/upson188/`, e essas cópias passam a valer. Músicas novas precisam do `avr-gcc` e da `avr-libc`, para o `upson gravar` recompilar.
 
-### Na pasta do projeto (qualquer distribuição)
+### 🐧 Na pasta do projeto (qualquer distribuição)
 
 ```sh
 git clone https://github.com/ruscher/display-386-arduino.git
@@ -212,7 +293,7 @@ Se aparecer "Sem permissão" na porta do Arduino, rode o comando que ele mostrar
 > [!NOTE]
 > As duas formas não convivem: com o pacote instalado, o `instalar.sh` se recusa a rodar. Se você usava a pasta e passou para o pacote, rode antes `./instalar.sh --desinstalar`.
 
-### Depois de instalar
+### ✅ Depois de instalar
 
 1. Abra o tutorial: `upson painel` (ou http://localhost:8188).
 2. Siga a montagem e a calibração.
@@ -232,7 +313,7 @@ Modo:        automático
 
 Sem o serviço rodando, dá para abrir `tutorial/index.html` direto no navegador. Só a ponta de prova e a calibração não funcionam assim.
 
-## Tutorial de montagem
+## 🔧 Tutorial de montagem
 
 Este é o resumo do tutorial do navegador, que tem as fotos, os desenhos de cada fio e os botões que conversam com o Arduino. Siga os passos na ordem: cada um confere o anterior.
 
@@ -359,13 +440,13 @@ Se uma barrinha não acender, "Nada acendeu" pula o fio. Se nenhuma acender, con
 
 ### 9. Use
 
-Pronto: o serviço `upson` já está rodando e o display reage ao computador ([o que ele mostra](#o-que-ele-faz)). Para ver todas as animações: `upson demo`.
+Pronto: o serviço `upson` já está rodando e o display reage ao computador ([o que ele mostra](#-o-que-ele-faz)). Para ver todas as animações: `upson demo`.
 
 ### 10. Entenda os bipes
 
-Quando algo vai mal, o display mostra um código, toca o mesmo número de bipes e passa o nome do problema. A tabela está em [Diagnóstico](#diagnóstico-códigos-e-bipes), e a página **Diagnóstico** do tutorial deixa ouvir cada um.
+Quando algo vai mal, o display mostra um código, toca o mesmo número de bipes e passa o nome do problema. A tabela está em [Diagnóstico](#-diagnóstico-códigos-e-bipes), e a página **Diagnóstico** do tutorial deixa ouvir cada um.
 
-## Uso pelo terminal
+## 💻 Uso pelo terminal
 
 | Comando | Para quê |
 |---|---|
@@ -403,7 +484,7 @@ for i in $(seq 0 100); do upson progresso $i; sleep 0.1; done   # no 100, comemo
 
 Na pasta do projeto há também `./corrigir-samba.sh`, que conserta o alerta A4 do `nmb` (Samba) quando a internet vem do celular (`--desfazer` volta atrás; pede a senha).
 
-## Configuração
+## 🎨 Configuração
 
 `upson config editar` abre a pasta com os dois arquivos.
 
@@ -436,7 +517,7 @@ Apague uma linha para ficar em silêncio. Depois de mudar: `upson gravar`. Até 
 
 Os desenhos ficam em `servico/animacoes.py`, na pasta do projeto, com funções como `letreiro("HELLo")`, `num(188)` e `q("abc", "def")`. Ele gera o código do Arduino e o simulador; depois, `./gravar-arduino.sh`.
 
-## Diagnóstico: códigos e bipes
+## 🩺 Diagnóstico: códigos e bipes
 
 Os alertas (**A**) tocam de 2 a 9 bipes curtos. As falhas graves (**F**) tocam um bipe longo e depois os curtos. O código fica no display enquanto os bipes tocam, e o nome do problema passa em seguida.
 
@@ -461,7 +542,7 @@ Os alertas (**A**) tocam de 2 a 9 bipes curtos. As falhas graves (**F**) tocam u
 
 O diagnóstico só avisa, não conserta. Enquanto o problema continua, ele avisa de novo a cada 30 minutos (as falhas graves, a cada 10). `upson silenciar` cala os problemas de agora.
 
-## Dados técnicos
+## 📐 Dados técnicos
 
 ### Ligações
 
@@ -548,7 +629,7 @@ O Arduino só regrava os bytes que mudaram (`EEPROM.update`), para poupar a mem�
 | Permissão | O pacote instala `70-upson188.rules` (udev, `uaccess`); na pasta, o `instalar.sh` diz o que fazer |
 | O que observa | Janelas (X11 e wlmaker), barras de progresso (AT-SPI), processos, downloads, som (PipeWire/PulseAudio), notificações, USB, rede, energia (logind), temperatura e sensores (`/sys`), mensagens do kernel e serviços que falham |
 
-## Problemas comuns
+## 🆘 Problemas comuns
 
 <details>
 <summary><b>Nada acende no teste do passo 3</b></summary>
@@ -572,6 +653,12 @@ Troque o fio dela por um que funciona. Se a falha mudar de lugar, é o fio; se c
 <summary><b>Aparecem desenhos sem sentido</b></summary>
 
 Falta calibrar, ou algum fio mudou de lugar. Refaça a calibração.
+</details>
+
+<details>
+<summary><b>"upson: comando não encontrado" depois do <code>makepkg -si</code></b></summary>
+
+O pacote foi montado, mas não instalado: a última etapa pede a senha de novo, e o `sudo` desiste se ninguém responder em 5 minutos. Volte à pasta `pkgbuild` e rode `makepkg -i`, ou instale o [pacote pronto](#-instalação). Até a versão 1.4.2 os testes levavam mais de 6 minutos num computador lento, e era fácil perder essa pergunta.
 </details>
 
 <details>
@@ -622,13 +709,13 @@ O display é um só, e o serviço de cada um quer a porta 8188 do painel. O segu
 O original, um tocador de melodias, foi salvo em `backup/`. Rode `upson gravar --restaurar`.
 </details>
 
-## Limites
+## 🚧 Limites
 
 - O diagnóstico só vê o que o Linux informa sem senha de administrador. Um disco que está piorando sem ainda dar erros só aparece com `sudo smartctl -a /dev/sda`. Ventoinhas só são vistas se a placa-mãe informar a rotação ao Linux.
 - Um download cancelado não é comemorado, mas o serviço não sabe se um programa do terminal (wget, pacman...) terminou bem ou com erro. Para ter certeza, use `upson rodar COMANDO`.
 - O "bYE" precisa de alguns segundos de energia na USB. Se a placa-mãe cortar antes, o letreiro para no meio.
 
-## Desenvolvimento
+## 🧪 Desenvolvimento
 
 | Pasta ou arquivo | Conteúdo |
 |---|---|
@@ -652,11 +739,11 @@ O original, um tocador de melodias, foi salvo em `backup/`. Rode `upson gravar -
 
 ### Testes
 
-Rode com `ferramentas/venv/bin/python testes/NOME` (ou `make check`, com o núcleo do Arduino). Nenhum precisa do Arduino ligado.
+Rode com `ferramentas/venv/bin/python testes/NOME`, ou `make -j6 -O check` para os que não precisam da sessão gráfica, todos ao mesmo tempo (menos de 1 minuto). Nenhum precisa do Arduino ligado.
 
 | Teste | O que confere |
 |---|---|
-| `teste_firmware.py` | O programa do Arduino em um Arduino virtual (compilado com o g++), com as correntes em cada pino e o som do speaker gravado (o modem é conferido pela frequência). Com `--placa`, roda no Arduino de verdade: leia antes o começo do arquivo |
+| `teste_firmware.py` | O programa do Arduino em um Arduino virtual (compilado com o g++), com as correntes em cada pino e o som do speaker gravado (o modem é conferido pela frequência). O Arduino virtual tem relógio próprio: minutos de animação passam em segundos, sempre com o mesmo resultado. Com `--placa`, roda no Arduino de verdade: leia antes o começo do arquivo |
 | `teste_servico.py` | Serviço, calibração, comando `upson` e janelas, de ponta a ponta. Precisa da sessão gráfica |
 | `teste_detectores.py` | Barras de progresso, janelas, erros, cópias, downloads, jogos, som, avisos, USB e rede. Precisa da sessão gráfica |
 | `teste_desempenho.py` | O botão turbo e os perfis de energia, sem mudar o do computador |
@@ -674,22 +761,27 @@ A cada envio ao GitHub, a [CI](.github/workflows/testes.yml):
 
 ### Nova versão
 
-1. Mude a versão em `servico/sobre.py`, no `Makefile` (`VERSION`) e no `pkgbuild/PKGBUILD` (`pkgver`, com `pkgrel=1`). O `teste_versao.py` confere.
+1. Mude a versão em `servico/sobre.py`, no `Makefile` (`VERSION`) e no `pkgbuild/PKGBUILD` (`pkgver`, com `pkgrel=1`), e nos links do pacote no `README.md`. O `teste_versao.py` confere.
 2. Conte o que mudou no `CHANGELOG.md`.
-3. Junte o PR na `main` e **só depois** crie a etiqueta `vX.Y.Z` sobre ela: o PKGBUILD baixa o código da etiqueta, e o GitHub monta a release sozinho (`.github/workflows/release.yml`), com o texto do CHANGELOG e o `.hex` do firmware. Antes de criar a etiqueta, `grep pkgver= pkgbuild/PKGBUILD` na `main` tem que mostrar a versão nova; etiqueta criada cedo demais aponta para o código antigo (apague com `git tag -d vX.Y.Z` e `git push origin :refs/tags/vX.Y.Z`).
+3. Junte o PR na `main` e **só depois** crie a etiqueta `vX.Y.Z` sobre ela: o PKGBUILD baixa o código da etiqueta, e o GitHub monta a release sozinho (`.github/workflows/release.yml`), com o texto do CHANGELOG, o pacote pronto, o `.hex` do firmware e o `SHA256SUMS`. Antes de criar a etiqueta, `grep pkgver= pkgbuild/PKGBUILD` na `main` tem que mostrar a versão nova; etiqueta criada cedo demais aponta para o código antigo (apague com `git tag -d vX.Y.Z` e `git push origin :refs/tags/vX.Y.Z`).
 4. Atualize o AUR: `pkgbuild/publicar-aur.sh` confere, mostra o que mudou e pergunta antes de enviar.
 
 Mensagens do serviço: `journalctl --user -u upson -f`.
 
-## Créditos
+## 🙌 Créditos
 
-Feito por **Rafael Ruscher** ([rruscher@gmail.com](mailto:rruscher@gmail.com)), para o [BigLinux](https://www.biglinux.com.br) e o Big WindowMaker.
+| | |
+|---|---|
+| 👨‍💻 **Projeto, firmware, serviço e tutorial** | **Rafael Ruscher** ([rruscher@gmail.com](mailto:rruscher@gmail.com)) |
+| 🚀 **Melhorias de 2026** | **Rafael Ruscher** ([rruscher@gmail.com](mailto:rruscher@gmail.com)): pacote do Arch, diagnóstico por bipes, modem discado, botão turbo, suporte ao Wayland, testes automáticos e releases |
+
+Feito para o [BigLinux](https://www.biglinux.com.br) e o [Big WindowMaker](https://github.com/big-windowmaker).
 
 - O núcleo Arduino AVR ([ArduinoCore-avr](https://github.com/arduino/ArduinoCore-avr), LGPL-2.1) é usado para compilar o firmware.
 - As melodias do `musicas.txt` são transcrições em RTTTL de músicas conhecidas e pertencem aos seus autores.
 - O barulho do modem é sintetizado pelo próprio Arduino, imitando os tons das normas de telefonia e de modems (DTMF, V.21, V.8); nenhuma gravação foi usada.
 - Fotos das placas: do autor.
 
-## Licença
+## 📄 Licença
 
 [GPL-3.0-or-later](LICENSE). Você pode usar, estudar, mudar e distribuir, desde que as versões modificadas continuem livres. Copyright © 2026 Rafael Ruscher.
